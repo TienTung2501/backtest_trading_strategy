@@ -10,7 +10,14 @@ import pandas as pd
 
 
 class MarketDataFetcherPort(Protocol):
-    def fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
+    def fetch(
+        self,
+        symbol: str,
+        timeframe: str,
+        start: datetime,
+        end: datetime,
+        auto_adjust: bool = False,
+    ) -> pd.DataFrame:
         ...
 
 
@@ -33,6 +40,7 @@ class SyncMarketDataRequest:
     start_date: datetime
     end_date: datetime
     overwrite: bool = False
+    auto_adjust: bool = False
 
 
 @dataclass
@@ -73,6 +81,7 @@ class SyncMarketDataUseCase:
                 timeframe=request.timeframe,
                 start=fetch_start,
                 end=fetch_end,
+                auto_adjust=request.auto_adjust,
             )
             if not data.empty:
                 fetched_batches.append(data)

@@ -101,7 +101,7 @@ It is extended history coverage retained in storage.
 ## 8) Enterprise recommendations (next)
 
 High priority:
-- report profile system (`--report-profile`)
+- report registry system (`--report`)
 - JSON schema versioning and validation for summary files
 - portfolio attribution reports (strategy contribution, symbol contribution, drawdown contribution)
 

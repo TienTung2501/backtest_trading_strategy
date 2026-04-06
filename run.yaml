@@ -8,8 +8,14 @@ run:
   end: "2024-01-01"
 
   initial_capital: 100000
+  execution_mode: next_bar_open
+
   commission_rate: 0.001
+  min_commission: 0.0
   slippage_rate: 0.0005
+  slippage_model: volatility_scaled
+  slippage_volatility_multiplier: 2.0
+  slippage_max_rate: 0.005
 
   risk_per_trade: 0.01
   max_position_size: 0.2
@@ -28,11 +34,28 @@ run:
 
 data:
   storage_dir: storage/candles
+  yf_auto_adjust: false
+
+portfolio:
+  rebalance_frequency: M
+  rebalance_cost_bps: 0.0
+
+reporting:
+  plugin_dirs:
+    - report_plugins
+  report: strategy_run_standard
+  params:
+    execution_quality_include_trade_rows: false
 
 output:
   results_dir: results
   save_summary_json: true
   save_trades: true
+  save_charts: true
+  chart_format: png
+  chart_dpi: 140
+  organize_by_run: true
+  write_run_readme: true
   print_summary: true
 
 paper:

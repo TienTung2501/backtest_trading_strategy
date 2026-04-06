@@ -14,9 +14,13 @@ def compute_metrics(
     initial_capital: float = 10_000.0,
     final_capital: Optional[float] = None,
     risk_free_rate: float = 0.0,
-    periods_per_year: int = 252,
+    periods_per_year: Optional[int] = None,
+    timeframe: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Compute comprehensive trading metrics."""
+    if periods_per_year is None:
+        periods_per_year = infer_periods_per_year(timeframe=timeframe, equity_curve=equity_curve)
+
     closed = [t for t in trades if t.is_closed]
     n = len(closed)
 
@@ -79,9 +83,11 @@ def compute_metrics(
             if len(downside) > 0 and downside.std() > 0:
                 sortino = float(excess / downside.std() * np.sqrt(periods_per_year))
 
-        if max_dd != 0:
-            annual_return = total_return * (periods_per_year / len(equity_curve))
-            calmar = float(annual_return / abs(max_dd))
+        if max_dd != 0 and initial_capital > 0 and actual_final > 0:
+            years = len(equity_curve) / periods_per_year if periods_per_year > 0 else 0.0
+            if years > 0:
+                annual_return = float((actual_final / initial_capital) ** (1.0 / years) - 1.0)
+                calmar = float(annual_return / abs(max_dd))
 
     avg_bars = float(bars_held.mean()) if len(bars_held) > 0 else 0.0
 
@@ -156,3 +162,33 @@ def _empty_metrics(initial_capital: float) -> Dict[str, Any]:
         "max_loss_streak": 0,
         "avg_bars_held": 0.0,
     }
+
+
+def infer_periods_per_year(timeframe: Optional[str], equity_curve: Optional[pd.Series] = None) -> int:
+    """Infer annualization periods from timeframe or, as fallback, equity index spacing."""
+    if timeframe:
+        tf = timeframe.strip()
+        mapping = {
+            "1m": 365 * 24 * 60,
+            "5m": 365 * 24 * 12,
+            "15m": 365 * 24 * 4,
+            "30m": 365 * 24 * 2,
+            "1h": 365 * 24,
+            "4h": int(365 * 6),
+            "1d": 252,
+            "1w": 52,
+            "1M": 12,
+            "mixed": 252,
+        }
+        if tf in mapping:
+            return int(mapping[tf])
+
+    if equity_curve is not None and len(equity_curve) > 3 and isinstance(equity_curve.index, pd.DatetimeIndex):
+        diffs = equity_curve.index.to_series().diff().dropna()
+        if len(diffs) > 0:
+            median_seconds = float(diffs.dt.total_seconds().median())
+            if median_seconds > 0:
+                estimated = int((365.25 * 24 * 3600) / median_seconds)
+                return max(1, min(estimated, 365 * 24 * 60))
+
+    return 252

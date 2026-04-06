@@ -5,6 +5,7 @@ Layered clean architecture packages:
 - application: use-cases and ports
 - infrastructure: adapters (data, registry)
 - interfaces: CLI and delivery mechanisms
+- reporting: strategy-like report registry
 """
 
 __version__ = "1.1.0"

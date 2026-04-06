@@ -29,7 +29,13 @@ class PaperTradingRunRequest:
     max_leverage: float = 1.0
 
     commission_rate: float = 0.001
+    min_commission: float = 0.0
     slippage_rate: float = 0.0005
+    slippage_model: str = "fixed"
+    slippage_volatility_multiplier: float = 0.0
+    slippage_max_rate: float = 0.01
+
+    execution_mode: str = "next_bar_open"
 
     max_drawdown: float = 0.2
     daily_loss_limit: float = 0.05
@@ -66,7 +72,12 @@ class RunPaperTradingUseCase:
             max_positions=request.max_positions,
             max_leverage=request.max_leverage,
             commission_rate=request.commission_rate,
+            min_commission=request.min_commission,
             slippage_rate=request.slippage_rate,
+            slippage_model=request.slippage_model,
+            slippage_volatility_multiplier=request.slippage_volatility_multiplier,
+            slippage_max_rate=request.slippage_max_rate,
+            execution_mode=request.execution_mode,
             max_drawdown=request.max_drawdown,
             daily_loss_limit=request.daily_loss_limit,
             warmup_bars=request.warmup_bars,

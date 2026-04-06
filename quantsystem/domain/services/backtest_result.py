@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from quantsystem.domain.entities import TradeRecord
+from quantsystem.domain.services.performance_metrics import infer_periods_per_year
 
 
 @dataclass
@@ -67,7 +68,8 @@ class BacktestResult:
         returns = self.equity_curve.pct_change().dropna()
         if returns.std() == 0:
             return 0.0
-        return float(returns.mean() / returns.std() * np.sqrt(252))
+        periods = infer_periods_per_year(self.timeframe, self.equity_curve)
+        return float(returns.mean() / returns.std() * np.sqrt(periods))
 
     @property
     def expectancy(self) -> float:

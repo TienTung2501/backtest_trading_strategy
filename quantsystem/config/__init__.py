@@ -4,6 +4,7 @@ from .runtime import (
 	OutputSettings,
 	PaperSettings,
 	PortfolioLegConfig,
+	ReportConfig,
 	RuntimeConfig,
 	load_runtime_config,
 )
@@ -14,6 +15,7 @@ __all__ = [
 	"RuntimeConfig",
 	"OutputSettings",
 	"PortfolioLegConfig",
+	"ReportConfig",
 	"PaperSettings",
 	"LiveSettings",
 	"load_runtime_config",

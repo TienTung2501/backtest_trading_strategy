@@ -4,15 +4,27 @@
     "BNBUSD",
     "BTCUSD",
     "CL_F",
+    "DIA",
     "DOGEUSD",
+    "DOW_X",
     "ETHUSD",
     "EURUSD_X",
     "GC_F",
     "GLD",
+    "IWM",
+    "NASDAQ_X",
+    "NYSE_X",
     "QQQ",
+    "RUSSELL_X",
+    "SP500_X",
     "SPY",
+    "TLT",
     "TNX",
-    "USO"
+    "USO",
+    "VIX_X",
+    "XLE",
+    "XLF",
+    "XLK"
   ],
   "timeframes": {
     "ADAUSD": [
@@ -28,8 +40,14 @@
     "CL_F": [
       "1d"
     ],
+    "DIA": [
+      "1d"
+    ],
     "DOGEUSD": [
       "1m"
+    ],
+    "DOW_X": [
+      "1d"
     ],
     "ETHUSD": [
       "1m"
@@ -43,10 +61,28 @@
     "GLD": [
       "1d"
     ],
+    "IWM": [
+      "1d"
+    ],
+    "NASDAQ_X": [
+      "1d"
+    ],
+    "NYSE_X": [
+      "1d"
+    ],
     "QQQ": [
       "1d"
     ],
+    "RUSSELL_X": [
+      "1d"
+    ],
+    "SP500_X": [
+      "1d"
+    ],
     "SPY": [
+      "1d"
+    ],
+    "TLT": [
       "1d"
     ],
     "TNX": [
@@ -54,7 +90,19 @@
     ],
     "USO": [
       "1d"
+    ],
+    "VIX_X": [
+      "1d"
+    ],
+    "XLE": [
+      "1d"
+    ],
+    "XLF": [
+      "1d"
+    ],
+    "XLK": [
+      "1d"
     ]
   },
-  "updated_at": "2026-04-04T10:15:57.040566+00:00"
+  "updated_at": "2026-04-06T06:25:19.249009+00:00"
 }

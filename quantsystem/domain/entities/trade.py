@@ -17,9 +17,19 @@ class TradeRecord:
     entry_price: float
     entry_size: float
 
+    position_id: Optional[str] = None
+    execution_mode: Optional[str] = None
+
+    entry_signal_time: Optional[datetime] = None
+    entry_signal_price: Optional[float] = None
+    entry_reference_price: Optional[float] = None
+
     exit_time: Optional[datetime] = None
     exit_price: Optional[float] = None
     exit_reason: Optional[str] = None
+    exit_signal_time: Optional[datetime] = None
+    exit_signal_price: Optional[float] = None
+    exit_reference_price: Optional[float] = None
 
     initial_stop_loss: Optional[float] = None
     initial_take_profit: Optional[float] = None
@@ -48,12 +58,20 @@ class TradeRecord:
             "trade_id": self.trade_id,
             "symbol": self.symbol,
             "direction": self.direction,
+            "position_id": self.position_id,
+            "execution_mode": self.execution_mode,
+            "entry_signal_time": self.entry_signal_time.isoformat() if self.entry_signal_time else None,
+            "entry_signal_price": self.entry_signal_price,
+            "entry_reference_price": self.entry_reference_price,
             "entry_time": self.entry_time.isoformat() if self.entry_time else None,
             "entry_price": self.entry_price,
             "entry_size": self.entry_size,
             "exit_time": self.exit_time.isoformat() if self.exit_time else None,
             "exit_price": self.exit_price,
             "exit_reason": self.exit_reason,
+            "exit_signal_time": self.exit_signal_time.isoformat() if self.exit_signal_time else None,
+            "exit_signal_price": self.exit_signal_price,
+            "exit_reference_price": self.exit_reference_price,
             "pnl": self.pnl,
             "pnl_percent": self.pnl_percent,
             "r_multiple": self.r_multiple,

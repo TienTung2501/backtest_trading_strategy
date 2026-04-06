@@ -34,7 +34,14 @@ class PortfolioRunRequest:
     initial_capital: float
 
     commission_rate: float = 0.001
+    min_commission: float = 0.0
     slippage_rate: float = 0.0005
+    slippage_model: str = "fixed"
+    slippage_volatility_multiplier: float = 0.0
+    slippage_max_rate: float = 0.01
+
+    execution_mode: str = "next_bar_open"
+
     risk_per_trade: float = 0.01
     max_position_size: float = 0.2
     max_positions: int = 1
@@ -42,6 +49,9 @@ class PortfolioRunRequest:
     max_drawdown: float = 0.2
     daily_loss_limit: float = 0.05
     warmup_bars: int = 200
+
+    rebalance_frequency: str = "M"
+    rebalance_cost_bps: float = 0.0
 
     legs: List[PortfolioLegRequest] = field(default_factory=list)
 
@@ -84,7 +94,12 @@ class RunPortfolioBacktestUseCase:
                 end_date=request.end_date,
                 initial_capital=request.initial_capital * weight,
                 commission_rate=request.commission_rate,
+                min_commission=request.min_commission,
                 slippage_rate=request.slippage_rate,
+                slippage_model=request.slippage_model,
+                slippage_volatility_multiplier=request.slippage_volatility_multiplier,
+                slippage_max_rate=request.slippage_max_rate,
+                execution_mode=request.execution_mode,
                 risk_per_trade=request.risk_per_trade,
                 max_position_size=request.max_position_size,
                 max_positions=request.max_positions,
@@ -104,11 +119,19 @@ class RunPortfolioBacktestUseCase:
                 )
             )
 
-        portfolio_equity = _combine_equity_curves(leg_results)
+        portfolio_equity = _combine_equity_curves(
+            legs=leg_results,
+            initial_capital=request.initial_capital,
+            rebalance_frequency=request.rebalance_frequency,
+            rebalance_cost_bps=request.rebalance_cost_bps,
+        )
         drawdown = _drawdown_curve(portfolio_equity)
 
         merged_trades = _merge_trades(leg_results)
-        final_capital = sum(leg.response.result.final_capital for leg in leg_results)
+        if portfolio_equity is not None and len(portfolio_equity) > 0:
+            final_capital = float(portfolio_equity.iloc[-1])
+        else:
+            final_capital = sum(leg.response.result.final_capital for leg in leg_results)
 
         result = BacktestResult(
             strategy_name="PortfolioBacktest",
@@ -128,6 +151,7 @@ class RunPortfolioBacktestUseCase:
             equity_curve=result.equity_curve,
             initial_capital=result.initial_capital,
             final_capital=result.final_capital,
+            timeframe=None,
         )
 
         return PortfolioRunResponse(
@@ -146,28 +170,87 @@ def _normalize_weights(legs: List[PortfolioLegRequest]) -> List[tuple[PortfolioL
     return [(leg, weight / total) for leg, weight in positive]
 
 
-def _combine_equity_curves(legs: List[PortfolioLegResult]) -> pd.Series:
-    curves: List[tuple[pd.Series, float]] = []
+def _combine_equity_curves(
+    legs: List[PortfolioLegResult],
+    initial_capital: float,
+    rebalance_frequency: str,
+    rebalance_cost_bps: float,
+) -> pd.Series:
+    curves: List[tuple[str, pd.Series]] = []
     for leg in legs:
         curve = leg.response.result.equity_curve
         if curve is None or len(curve) == 0:
             continue
-        curves.append((curve.sort_index(), leg.response.result.initial_capital))
+        curves.append((leg.leg_id, curve.sort_index()))
 
     if not curves:
         return pd.Series(dtype=float)
 
-    combined_index = curves[0][0].index
-    for curve, _ in curves[1:]:
+    combined_index = curves[0][1].index
+    for _, curve in curves[1:]:
         combined_index = combined_index.union(curve.index)
     combined_index = combined_index.sort_values()
 
-    total = pd.Series(0.0, index=combined_index)
-    for curve, initial_capital in curves:
-        aligned = curve.reindex(combined_index).ffill().fillna(initial_capital)
-        total = total.add(aligned, fill_value=0.0)
+    returns = pd.DataFrame(index=combined_index)
+    target_weights = pd.Series({leg.leg_id: leg.weight for leg in legs}, dtype=float)
 
-    return total
+    for leg_id, curve in curves:
+        leg_initial = next((l.response.result.initial_capital for l in legs if l.leg_id == leg_id), 0.0)
+        aligned = curve.reindex(combined_index).ffill().fillna(leg_initial)
+        leg_returns = aligned.pct_change().replace([float("inf"), float("-inf")], 0.0).fillna(0.0)
+        returns[leg_id] = leg_returns
+
+    available_cols = [c for c in target_weights.index if c in returns.columns]
+    if not available_cols:
+        return pd.Series(dtype=float)
+
+    target_weights = target_weights[available_cols]
+    total_weight = float(target_weights.sum())
+    if total_weight <= 0:
+        return pd.Series(dtype=float)
+    target_weights = target_weights / total_weight
+    weights = target_weights.copy()
+
+    equity = float(initial_capital)
+    out = pd.Series(index=combined_index, dtype=float)
+    last_period_key = None
+    fee_rate = max(0.0, float(rebalance_cost_bps)) / 10_000.0
+
+    for ts in combined_index:
+        period_key = _period_key(ts, rebalance_frequency)
+        if last_period_key is None:
+            last_period_key = period_key
+        elif period_key != last_period_key:
+            turnover = float((weights - target_weights).abs().sum() * 0.5)
+            if turnover > 0 and fee_rate > 0:
+                equity *= max(0.0, 1.0 - turnover * fee_rate)
+            weights = target_weights.copy()
+            last_period_key = period_key
+
+        row = returns.loc[ts, target_weights.index].fillna(0.0)
+        portfolio_return = float((weights * row).sum())
+        equity *= 1.0 + portfolio_return
+        out.loc[ts] = equity
+
+        drifted = weights * (1.0 + row)
+        drifted_sum = float(drifted.sum())
+        if drifted_sum > 0:
+            weights = drifted / drifted_sum
+
+    return out
+
+
+def _period_key(ts: pd.Timestamp, frequency: str) -> str:
+    freq = (frequency or "M").upper()
+    if freq.startswith("Y"):
+        return f"{ts.year:04d}"
+    if freq.startswith("Q"):
+        quarter = ((ts.month - 1) // 3) + 1
+        return f"{ts.year:04d}Q{quarter}"
+    if freq.startswith("W"):
+        iso = ts.isocalendar()
+        return f"{int(iso.year):04d}W{int(iso.week):02d}"
+    return f"{ts.year:04d}-{ts.month:02d}"
 
 
 def _drawdown_curve(equity_curve: pd.Series | None) -> pd.Series | None:
@@ -191,12 +274,20 @@ def _merge_trades(legs: List[PortfolioLegResult]) -> List[TradeRecord]:
                 trade_id=i,
                 symbol=trade.symbol,
                 direction=trade.direction,
+                position_id=trade.position_id,
+                execution_mode=trade.execution_mode,
+                entry_signal_time=trade.entry_signal_time,
+                entry_signal_price=trade.entry_signal_price,
+                entry_reference_price=trade.entry_reference_price,
                 entry_time=trade.entry_time,
                 entry_price=trade.entry_price,
                 entry_size=trade.entry_size,
                 exit_time=trade.exit_time,
                 exit_price=trade.exit_price,
                 exit_reason=trade.exit_reason,
+                exit_signal_time=trade.exit_signal_time,
+                exit_signal_price=trade.exit_signal_price,
+                exit_reference_price=trade.exit_reference_price,
                 initial_stop_loss=trade.initial_stop_loss,
                 initial_take_profit=trade.initial_take_profit,
                 final_stop_loss=trade.final_stop_loss,

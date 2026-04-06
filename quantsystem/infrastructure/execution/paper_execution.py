@@ -11,9 +11,15 @@ from quantsystem.application.ports import ExecutionIntent, ExecutionPort, Execut
 class PaperExecutionAdapter(ExecutionPort):
     """Simulates immediate fills using configured slippage and commission."""
 
-    def __init__(self, commission_rate: float = 0.001, slippage_rate: float = 0.0005):
+    def __init__(
+        self,
+        commission_rate: float = 0.001,
+        slippage_rate: float = 0.0005,
+        min_commission: float = 0.0,
+    ):
         self.commission_rate = max(0.0, float(commission_rate))
         self.slippage_rate = max(0.0, float(slippage_rate))
+        self.min_commission = max(0.0, float(min_commission))
 
     def execute(self, intent: ExecutionIntent) -> ExecutionReceipt:
         submitted_at = intent.timestamp or datetime.now(timezone.utc)
@@ -30,7 +36,10 @@ class PaperExecutionAdapter(ExecutionPort):
         filled_quantity = max(0.0, float(intent.quantity or 0.0))
         commission = 0.0
         if fill_price is not None and filled_quantity > 0:
-            commission = fill_price * filled_quantity * self.commission_rate
+            commission = max(
+                self.min_commission,
+                fill_price * filled_quantity * self.commission_rate,
+            )
 
         return ExecutionReceipt(
             execution_id=str(uuid.uuid4()),

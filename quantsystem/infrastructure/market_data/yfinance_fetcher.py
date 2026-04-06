@@ -20,7 +20,14 @@ class YFinanceFetcher:
         "1w": "1wk",
     }
 
-    def fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
+    def fetch(
+        self,
+        symbol: str,
+        timeframe: str,
+        start: datetime,
+        end: datetime,
+        auto_adjust: bool = False,
+    ) -> pd.DataFrame:
         try:
             import yfinance as yf
         except Exception as exc:
@@ -43,7 +50,7 @@ class YFinanceFetcher:
             start=start_dt,
             end=end_dt,
             interval=interval,
-            auto_adjust=False,
+            auto_adjust=bool(auto_adjust),
             progress=False,
             threads=False,
         )

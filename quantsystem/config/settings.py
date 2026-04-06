@@ -34,7 +34,14 @@ class BacktestConfig:
 
     # Costs
     commission_rate: float = 0.001
+    min_commission: float = 0.0
     slippage_rate: float = 0.0005
+    slippage_model: str = "fixed"
+    slippage_volatility_multiplier: float = 0.0
+    slippage_max_rate: float = 0.01
+
+    # Execution
+    execution_mode: str = "next_bar_open"
 
     # Risk limits
     max_drawdown: float = 0.2
@@ -57,12 +64,24 @@ class BacktestConfig:
             raise ValueError("risk_per_trade must be between 0 and 1")
         if not 0 < self.max_position_size <= 1:
             raise ValueError("max_position_size must be between 0 and 1")
+        if self.max_positions < 1:
+            raise ValueError("max_positions must be >= 1")
         if self.max_leverage < 1:
             raise ValueError("max_leverage must be >= 1")
         if not 0 <= self.commission_rate < 1:
             raise ValueError("commission_rate must be between 0 and 1")
+        if self.min_commission < 0:
+            raise ValueError("min_commission must be >= 0")
         if not 0 <= self.slippage_rate < 1:
             raise ValueError("slippage_rate must be between 0 and 1")
+        if self.slippage_model not in {"fixed", "volatility_scaled"}:
+            raise ValueError("slippage_model must be one of: fixed, volatility_scaled")
+        if self.slippage_volatility_multiplier < 0:
+            raise ValueError("slippage_volatility_multiplier must be >= 0")
+        if not 0 <= self.slippage_max_rate < 1:
+            raise ValueError("slippage_max_rate must be between 0 and 1")
+        if self.execution_mode not in {"next_bar_open", "next_bar_vwap", "on_close"}:
+            raise ValueError("execution_mode must be one of: next_bar_open, next_bar_vwap, on_close")
         if not 0 < self.max_drawdown < 1:
             raise ValueError("max_drawdown must be between 0 and 1")
         if not 0 < self.daily_loss_limit < 1:
