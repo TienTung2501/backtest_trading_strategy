@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# VS Code / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Build / package outputs
+build/
+dist/
+*.egg-info/
+
+# Runtime artifacts
+results/
+logs/
+*.log
+
+# Large local datasets
+storage/candles/**/*.parquet
+storage/candles/**/__pycache__/
+
+# Legacy bundled sources / local archives
+all_code.txt
+all_code_final_v3.txt
+compositecode.md

@@ -1,0 +1,62 @@
+"""Trade record model - domain source of truth."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Dict, Optional
+
+
+@dataclass
+class TradeRecord:
+    """Completed trade with full details."""
+
+    trade_id: int
+    symbol: str
+    direction: str
+
+    entry_time: datetime
+    entry_price: float
+    entry_size: float
+
+    exit_time: Optional[datetime] = None
+    exit_price: Optional[float] = None
+    exit_reason: Optional[str] = None
+
+    initial_stop_loss: Optional[float] = None
+    initial_take_profit: Optional[float] = None
+    final_stop_loss: Optional[float] = None
+
+    pnl: float = 0.0
+    pnl_percent: float = 0.0
+    r_multiple: float = 0.0
+
+    mae: float = 0.0
+    mfe: float = 0.0
+
+    commission: float = 0.0
+    bars_held: int = 0
+
+    @property
+    def is_closed(self) -> bool:
+        return self.exit_time is not None
+
+    @property
+    def is_winner(self) -> bool:
+        return self.pnl > 0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "trade_id": self.trade_id,
+            "symbol": self.symbol,
+            "direction": self.direction,
+            "entry_time": self.entry_time.isoformat() if self.entry_time else None,
+            "entry_price": self.entry_price,
+            "entry_size": self.entry_size,
+            "exit_time": self.exit_time.isoformat() if self.exit_time else None,
+            "exit_price": self.exit_price,
+            "exit_reason": self.exit_reason,
+            "pnl": self.pnl,
+            "pnl_percent": self.pnl_percent,
+            "r_multiple": self.r_multiple,
+            "commission": self.commission,
+            "bars_held": self.bars_held,
+        }

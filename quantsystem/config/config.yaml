@@ -1,0 +1,187 @@
+# =============================================================================
+# BACKTEST SYSTEM V4 - MASTER CONFIGURATION
+# =============================================================================
+# Chá»‰ cáº§n cháº¡y: python main.py --mode <mode>
+# Modes: fetch, atomic, portfolio, compare, status
+# =============================================================================
+
+# =============================================================================
+# DATA FETCHER SETTINGS
+# =============================================================================
+data:
+  storage_dir: "storage/candles"
+  compression: "zstd"           # Best for time-series
+  
+  # Period settings
+  start_year: 2015
+  end_year: 2026
+  
+  # Rate limiting (avoid API bans)
+  request_delay: 0.5            # Seconds between requests
+  
+  # Symbols to fetch
+  symbols:
+    # ETFs
+    - symbol: SPY
+      type: etf
+      enabled: true
+      
+    - symbol: QQQ
+      type: etf
+      enabled: true
+      
+    - symbol: IWM
+      type: etf
+      enabled: true
+    
+    # Crypto (uses Binance for 1m data)
+    - symbol: BTCUSD
+      type: crypto
+      binance_symbol: BTCUSDT
+      enabled: true
+      
+    - symbol: ETHUSD
+      type: crypto
+      binance_symbol: ETHUSDT
+      enabled: true
+    
+    # Futures
+    - symbol: GC_F
+      type: futures
+      yf_symbol: "GC=F"
+      enabled: true
+      
+    - symbol: CL_F
+      type: futures
+      yf_symbol: "CL=F"
+      enabled: true
+    
+    # Forex
+    - symbol: EURUSD_X
+      type: forex
+      yf_symbol: "EURUSD=X"
+      enabled: true
+
+# =============================================================================
+# ATOMIC BACKTEST SETTINGS (single asset, single strategy)
+# =============================================================================
+atomic:
+  # Default symbol and strategy
+  symbol: BTCUSD
+  strategy: trend_following
+  timeframe: 1d
+  
+  # Period (uses data.start_year/end_year if not specified)
+  start: "2015-01-01"
+  end: "2026-01-01"
+  
+  # Execution settings
+  capital: 100000
+  commission: 0.0012             # 0.12%
+  slippage: 0.0012              # 0.12%
+  
+  # Risk settings
+  risk_per_trade: 0.05          # 5%
+  max_position_pct: 0.5          # 50%
+  max_drawdown: 0.4            # 40%
+
+# =============================================================================
+# PORTFOLIO BACKTEST SETTINGS (multi-asset, multi-strategy)
+# =============================================================================
+portfolio:
+  portfolio_id: "multi_asset_portfolio"
+  portfolio_name: "Multi-Asset Diversified Portfolio"
+  
+  # Period
+  start: "2020-01-01"
+  end: "2024-01-01"
+  
+  # Capital & Execution
+  initial_capital: 100000
+  commission: 0.001
+  slippage: 0.0005
+  
+  # Risk
+  max_drawdown: 0.20
+  risk_free_rate: 0.04
+  
+  # Output
+  output_dir: "results"
+  
+  # Strategy Instances
+  instances:
+    # Trend Following on ETFs
+    - id: "tf_spy"
+      strategy: "trend_following"
+      symbol: "SPY"
+      timeframe: "1d"
+      weight: 0.25
+      params:
+        fast_period: 20
+        slow_period: 50
+        atr_period: 14
+        atr_multiplier: 2.0
+    
+    - id: "tf_qqq"
+      strategy: "trend_following"
+      symbol: "QQQ"
+      timeframe: "1d"
+      weight: 0.25
+      params:
+        fast_period: 20
+        slow_period: 50
+        atr_period: 14
+        atr_multiplier: 2.0
+    
+    # Mean Reversion on commodities
+    - id: "mr_gold"
+      strategy: "mean_reversion"
+      symbol: "GC_F"
+      timeframe: "1d"
+      weight: 0.25
+      params:
+        bb_period: 20
+        bb_std: 2.0
+        rsi_period: 14
+        rsi_oversold: 30
+        rsi_overbought: 70
+    
+    # Momentum on crypto
+    - id: "mom_btc"
+      strategy: "momentum"
+      symbol: "BTCUSD"
+      timeframe: "1d"
+      weight: 0.25
+      params:
+        lookback: 20
+        threshold: 0.1
+
+# =============================================================================
+# COMPARE MODE SETTINGS (compare strategies on same asset)
+# =============================================================================
+compare:
+  symbol: SPY
+  strategies:
+    - trend_following
+    - mean_reversion
+    - momentum
+  
+  # Period
+  start: "2020-01-01"
+  end: "2024-01-01"
+  
+  # Execution
+  capital: 100000
+  commission: 0.001
+  slippage: 0.0005
+
+# =============================================================================
+# OUTPUT SETTINGS
+# =============================================================================
+output:
+  results_dir: "results"
+  save_trades: true
+  save_equity_curve: true
+  print_summary: true
+
+

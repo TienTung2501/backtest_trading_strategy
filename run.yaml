@@ -1,0 +1,44 @@
+mode: single
+
+run:
+  strategy: trend_rider
+  symbol: BTCUSD
+  timeframe: 1d
+  start: "2020-01-01"
+  end: "2024-01-01"
+
+  initial_capital: 100000
+  commission_rate: 0.001
+  slippage_rate: 0.0005
+
+  risk_per_trade: 0.01
+  max_position_size: 0.2
+  max_positions: 1
+  max_leverage: 1.0
+
+  max_drawdown: 0.2
+  daily_loss_limit: 0.05
+  warmup_bars: 200
+
+  strategy_params:
+    ema_trend: 200
+    donchian_period: 10
+    atr_period: 14
+    atr_stop_mult: 2.0
+
+data:
+  storage_dir: storage/candles
+
+output:
+  results_dir: results
+  save_summary_json: true
+  save_trades: true
+  print_summary: true
+
+paper:
+  save_execution_receipts: true
+
+live:
+  lookback_bars: 800
+  dry_run: true
+  order_log_path: results/live_orders.jsonl

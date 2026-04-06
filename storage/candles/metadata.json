@@ -1,0 +1,60 @@
+{
+  "symbols": [
+    "ADAUSD",
+    "BNBUSD",
+    "BTCUSD",
+    "CL_F",
+    "DOGEUSD",
+    "ETHUSD",
+    "EURUSD_X",
+    "GC_F",
+    "GLD",
+    "QQQ",
+    "SPY",
+    "TNX",
+    "USO"
+  ],
+  "timeframes": {
+    "ADAUSD": [
+      "1m"
+    ],
+    "BNBUSD": [
+      "1m"
+    ],
+    "BTCUSD": [
+      "1d",
+      "1m"
+    ],
+    "CL_F": [
+      "1d"
+    ],
+    "DOGEUSD": [
+      "1m"
+    ],
+    "ETHUSD": [
+      "1m"
+    ],
+    "EURUSD_X": [
+      "1d"
+    ],
+    "GC_F": [
+      "1d"
+    ],
+    "GLD": [
+      "1d"
+    ],
+    "QQQ": [
+      "1d"
+    ],
+    "SPY": [
+      "1d"
+    ],
+    "TNX": [
+      "1d"
+    ],
+    "USO": [
+      "1d"
+    ]
+  },
+  "updated_at": "2026-04-04T10:15:57.040566+00:00"
+}
