@@ -7,18 +7,18 @@ class IntradayPullbackV2(BaseStrategy):
     """
     Intraday Pullback Multi-Timeframe Strategy (V2)
     Logic:
-    - Base Trend Filter: Close > SMA(200) [Khung hiá»‡n táº¡i]
-    - HTF Trend Filter: Close > SMA(800) [Äáº¡i diá»‡n cho MA 200 khung 4H/Daily] => Giáº£m rá»§i ro báº¯t nháº§m dao rÆ¡i.
-    - Reversion Trigger: RSI(14) < [rsi_buy]
-    - Risk Management:
-      + Initial Stop Loss = Entry Price - (atr_multiplier_sl * ATR)
-      + Take Profit = Entry Price + (atr_multiplier_tp * ATR)
-      + [NEW] Trailing Stop: Dá»i SL lÃªn Ä‘iá»ƒm hÃ²a vá»‘n (Entry) khi giÃ¡ cháº¡y Ä‘Æ°á»£c 1 ATR.
+        - Base Trend Filter: Close > SMA(200) [khung hiện tại]
+        - HTF Trend Filter: Close > SMA(800) [đại diện cho MA200 khung lớn] => giảm rủi ro bắt nhầm dao rơi.
+        - Reversion Trigger: RSI(14) < [rsi_buy]
+        - Risk Management:
+            + Initial Stop Loss = Entry Price - (atr_multiplier_sl * ATR)
+            + Take Profit = Entry Price + (atr_multiplier_tp * ATR)
+            + [NEW] Trailing Stop: dời SL lên điểm hòa vốn (Entry) khi giá chạy được 1 ATR.
     """
 
     def __init__(self,
                  ma_period: int = 200,
-                 htf_multiplier: int = 4, # Há»‡ sá»‘ khung thá»i gian lá»›n (vÃ­ dá»¥ 1H -> 4H = 4)
+                 htf_multiplier: int = 4, # Hệ số khung thời gian lớn (ví dụ 1H -> 4H = 4)
                  rsi_period: int = 14,
                  rsi_buy: int = 30,
                  atr_period: int = 14,
@@ -78,7 +78,7 @@ class IntradayPullbackV2(BaseStrategy):
         symbol = data.attrs.get('symbol', 'UNKNOWN')
 
         if self.in_position:
-            # Trailing Stop: Náº¿u giÃ¡ cÃ³ lá»i tÆ°Æ¡ng Ä‘Æ°Æ¡ng 1.5 ATR, kÃ©o Stop Loss vá» Äiá»ƒm vÃ o lá»‡nh (Breakeven)
+            # Trailing stop: nếu giá có lãi tương đương 1.5 ATR thì kéo stop loss về hòa vốn
             if not self.breakeven_triggered and current_close >= self.entry_price + (1.5 * current_atr):
                 self.current_sl = self.entry_price
                 self.breakeven_triggered = True
@@ -103,7 +103,7 @@ class IntradayPullbackV2(BaseStrategy):
                 )
             return None
 
-        # Entry logic: Pháº£i cÃ³ xu hÆ°á»›ng lá»›n Ä‘á»“ng thuáº­n (Khung hiá»‡n táº¡i > MA200 VÃ€ Khung HTF > MA800)
+        # Entry logic: cần xu hướng lớn đồng thuận (khung hiện tại > MA200 và khung HTF > MA800)
         if current_close > current_ma and current_close > current_htf and prev_rsi < self.rsi_buy:
             self.entry_price = current_close
             self.current_sl = self.entry_price - (self.atr_sl_mult * current_atr)

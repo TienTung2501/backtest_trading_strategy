@@ -151,7 +151,7 @@ TradeRecord hiện lưu đầy đủ chuỗi thông tin audit:
 - `--data-clean-duplicates`
 - `--data-prune-derived-from-1m`
 
-## 6. Reporting framework
+## 6. Khung báo cáo
 
 ### 6.1. Mô hình một tầng
 
@@ -162,7 +162,7 @@ Report được chọn bởi:
 
 Không còn tầng module/profile/service như thiết kế cũ.
 
-### 6.2. Built-in reports
+### 6.2. Báo cáo tích hợp sẵn
 
 1. `strategy_run_standard`
 - Overview, signal timeline, trade details, symbol summary, monthly/yearly, execution quality.

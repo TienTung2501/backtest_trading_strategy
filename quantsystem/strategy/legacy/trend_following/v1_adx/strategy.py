@@ -33,14 +33,14 @@ def calculate_adx(high, low, close, period=14):
 
 class V1ADXTrendFollowing(BaseStrategy):
     """
-    V1 Trend Following vá»›i bá»™ lá»c ADX:
-    - Entry: Breakout of N-day high 
-    - Condition: Close > M200 (Regime) AND ADX > 25
-    - Exit/Stop: Trailing stop at N-day low
-    
-    Há»— trá»£ 2 cháº¿ Ä‘á»™:
-    - mode = '1d_adx' (tÃ­nh ADX theo ngÃ y)
-    - mode = '3d_adx' (tÃ­nh ADX gá»™p 3 ngÃ y)
+    V1 Trend Following với bộ lọc ADX:
+    - Entry: breakout đỉnh N ngày
+    - Condition: Close > M200 (regime) và ADX > 25
+    - Exit/Stop: trailing stop tại đáy N ngày
+
+    Hỗ trợ 2 chế độ:
+    - mode = '1d_adx' (tính ADX theo ngày)
+    - mode = '3d_adx' (tính ADX gộp 3 ngày)
     """
     def __init__(self, params=None):
         super().__init__(params)

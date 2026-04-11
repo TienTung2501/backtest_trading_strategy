@@ -2,13 +2,13 @@
 V0 BASE TREND FOLLOWING STRATEGY (FINAL)
 =========================================
 
-ÄÃ¢y lÃ  phiÃªn báº£n lÃµi nguyÃªn thá»§y vÃ  mang láº¡i hiá»‡u quáº£ cao nháº¥t cá»§a quá»¹,
-Ä‘Ã£ Ä‘Æ°á»£c chá»©ng minh Ä‘á»‹nh lÆ°á»£ng lÃ  tá»‘t hÆ¡n má»i phiÃªn báº£n gáº¯n mÃ ng lá»c phá»©c táº¡p.
+Đây là phiên bản lõi nguyên thủy và từng mang lại hiệu quả rất tốt cho quỹ,
+được kiểm chứng định lượng là ổn định hơn các phiên bản gắn thêm màng lọc phức tạp.
 
-Triáº¿t lÃ½ cá»‘t lÃµi:
-- Má»Ÿ Vá»‹ Tháº¿ (Entry): GiÃ¡ Breakout Ä‘á»‰nh 20 ngÃ y.
-- Bá»™ lá»c Xu HÆ°á»›ng (Regime): Chá»‰ mua khi giÃ¡ Ä‘ang náº±m trÃªn Ä‘Æ°á»ng MA 200 ngÃ y.
-- Cáº¯t Lá»—/ Chá»‘t Lá»i (Exit/Stop): Cáº¯t toÃ n bá»™ vá»‹ tháº¿ ngay khi giÃ¡ thá»§ng Ä‘Ã¡y 20 ngÃ y gáº§n nháº¥t. (BÆ¡m rá»§i ro Ä‘uÃ´i dÃ i - Fat Tail).
+Triết lý cốt lõi:
+- Mở vị thế (Entry): giá breakout đỉnh 20 ngày.
+- Bộ lọc xu hướng (Regime): chỉ mua khi giá đang nằm trên MA 200 ngày.
+- Cắt lỗ/chốt lời (Exit/Stop): cắt toàn bộ vị thế khi giá thủng đáy 20 ngày gần nhất (trailing stop theo kênh).
 """
 
 import pandas as pd
@@ -24,10 +24,10 @@ class UpdateStopType:
 class V0BaseTrendFollowing(BaseStrategy):
     """
     Final Core Trend Following Strategy
-    
-    Tham sá»‘ máº·c Ä‘á»‹nh (Default Params):
-    - channel_period: 20 (Äá»‰nh vá»¡/ÄÃ¡y thá»§ng 20 ngÃ y - Donchian Channel)
-    - regime_period: 200 (SMA 200 lá»c xu hÆ°á»›ng dÃ i háº¡n)
+
+    Tham số mặc định (Default Params):
+    - channel_period: 20 (đỉnh vỡ/đáy thủng 20 ngày - Donchian Channel)
+    - regime_period: 200 (SMA 200 lọc xu hướng dài hạn)
     """
     def __init__(self, params=None):
         super().__init__(params)
@@ -36,10 +36,10 @@ class V0BaseTrendFollowing(BaseStrategy):
 
     def calculate_indicators(self, data: pd.DataFrame) -> dict:
         """
-        TÃ­nh toÃ¡n Indicators cho Base Trend Following.
-        - channel_high: Äá»‰nh cá»§a N chu kÃ¬ trÆ°á»›c (shift 1 Ä‘á»ƒ chá»‘ng lookahead)
-        - channel_low: ÄÃ¡y cá»§a N chu kÃ¬ trÆ°á»›c (shift 1)
-        - regime_ma: ÄÆ°á»ng trung bÃ¬nh Ä‘á»™ng M200 (shift 1)
+        Tính toán indicators cho Base Trend Following.
+        - channel_high: đỉnh của N chu kỳ trước (shift 1 để chống lookahead)
+        - channel_low: đáy của N chu kỳ trước (shift 1)
+        - regime_ma: đường trung bình động M200 (shift 1)
         """
         high = data['high']
         low = data['low']
@@ -54,7 +54,7 @@ class V0BaseTrendFollowing(BaseStrategy):
 
     def generate_signals(self, data: pd.DataFrame, idx: int) -> Signal:
         """
-        ÄÃ¡nh giÃ¡ vÃ  cáº¥p tÃ­n hiá»‡u trading dá»±a trÃªn logic toÃ¡n há»c.
+        Đánh giá và cấp tín hiệu giao dịch dựa trên logic toán học.
         """
         if idx < self.regime_period:
             return None
@@ -68,11 +68,11 @@ class V0BaseTrendFollowing(BaseStrategy):
         prev_channel_low = current_bar['channel_low']
         prev_regime_ma = current_bar['regime_ma']
         
-        # Bá» qua náº¿u dá»¯ liá»‡u thiáº¿u
+        # Bỏ qua nếu dữ liệu thiếu
         if pd.isna(prev_channel_high) or pd.isna(prev_regime_ma):
             return None
 
-        # SIGNAL 1: Äá»™t phÃ¡ Äiá»ƒm Mua (Entry)
+        # SIGNAL 1: Đột phá điểm mua (Entry)
         if high > prev_channel_high and current_bar['open'] > prev_regime_ma:
             return Signal(
                 signal_type=SignalType.LONG,
@@ -84,7 +84,7 @@ class V0BaseTrendFollowing(BaseStrategy):
                 reason="Base Breakout (20H + M200)"
             )
 
-        # SIGNAL 2: Cáº¯t Lá»— ToÃ n Bá»™ (Stop Out)
+        # SIGNAL 2: Cắt lỗ toàn bộ (Stop Out)
         if low < prev_channel_low:
             return Signal(
                 signal_type=SignalType.CLOSE,
@@ -94,7 +94,7 @@ class V0BaseTrendFollowing(BaseStrategy):
                 reason="Stop Out / Trailing Stop Hit (20L)"
             )
 
-        # SIGNAL 3: Cáº­p nháº­t Trailing Stop (KÃ©o Ä‘iá»ƒm cáº¯t lá»— lÃªn cao dáº§n)
+        # SIGNAL 3: Cập nhật trailing stop (kéo điểm cắt lỗ lên cao dần)
         return Signal(
             signal_type=UpdateStopType(),
             symbol=data.attrs.get('symbol', 'ASSET'),

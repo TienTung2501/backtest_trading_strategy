@@ -1,10 +1,10 @@
-# Báo Cáo Đầy Đủ - TrendFollowing BTC (Modular Reporting)
+# Báo Cáo Đầy Đủ - TrendFollowing BTC (Báo Cáo Mô-đun)
 
 Ngày lập: 2026-04-06
 
 ## 1. Mục tiêu
 
-- Triển khai hệ thống báo cáo module hóa (config-driven), mở rộng được như strategy.
+- Triển khai hệ thống báo cáo mô-đun hóa (điều khiển bằng cấu hình), mở rộng được như chiến lược.
 - Chạy backtest TrendFollowing trên BTC.
 - Xuất đầy đủ:
   - Thông tin từng trade
@@ -14,34 +14,34 @@ Ngày lập: 2026-04-06
   - Chất lượng execution
   - Biểu đồ equity và drawdown
 
-## 2. Thiết kế report
+## 2. Thiết kế báo cáo
 
 ### 2.1 Kiến trúc mở rộng
 
-Kiến trúc reporting hiện tại (đã tối giản về 1 tầng):
+Kiến trúc báo cáo hiện tại (đã tối giản về 1 tầng):
 - `quantsystem/reporting/base.py`
 - `quantsystem/reporting/registry.py`
 - `quantsystem/reporting/reports/*`
 - `quantsystem/reporting/helpers/*`
 
-Built-in report:
+Báo cáo tích hợp sẵn:
 1. `strategy_run_standard`
 
-### 2.2 Config-driven reports
+### 2.2 Báo cáo điều khiển bằng cấu hình
 
-Report được cấu hình trong `run.yaml` qua:
+Báo cáo được cấu hình trong `run.yaml` qua:
 - `reporting.plugin_dirs`
 - `reporting.report`
 - `reporting.params`
 
-Mỗi report có:
+Mỗi báo cáo có:
 - `name`
 - `params`
 
-### 2.3 Auto plugin discovery
+### 2.3 Tự động nạp plugin
 
-Hệ thống tự nạp plugins từ các folder trong `reporting.plugin_dirs`.
-Có thể thêm folder plugin bằng CLI:
+Hệ thống tự nạp plugin từ các thư mục trong `reporting.plugin_dirs`.
+Có thể thêm thư mục plugin bằng CLI:
 - `--report-plugin-dir <path>`
 
 ## 3. Cấu hình và chạy backtest
@@ -52,16 +52,16 @@ Lệnh chạy:
 python main.py --config run.yaml --strategy trend_following --symbol BTCUSD --timeframe 1d --start 2020-01-01 --end 2024-01-01
 ```
 
-Artifacts sinh ra:
+Tệp đầu ra sinh ra:
 - Summary JSON
 - Trades CSV
 - Bộ chart visualization (`equity`, `dashboard`, `trades_dashboard`)
 
-Lưu ý: ở phiên bản hiện tại, output được tổ chức theo thư mục run riêng trong `results/`.
+Lưu ý: ở phiên bản hiện tại, đầu ra được tổ chức theo thư mục run riêng trong `results/`.
 
 ## 4. Kết quả tổng quan
 
-Strategy runtime:
+Thông tin chạy chiến lược:
 - Strategy class: `V1ADXTrendFollowing`
 - Symbol: `BTCUSD`
 - Timeframe: `1d`

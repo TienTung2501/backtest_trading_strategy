@@ -18,9 +18,9 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
 - Kiến trúc tổng thể: 8.5/10
 - Engine mô phỏng giao dịch: 7.0/10
 - Kiểm soát bias (lookahead/survivorship/leakage): 6.5/10
-- Data engineering & governance: 8.0/10
-- Reporting & analytics: 7.5/10
-- Portfolio simulation realism: 6.8/10
+- Kỹ nghệ dữ liệu và quản trị: 8.0/10
+- Báo cáo và phân tích: 7.5/10
+- Độ thực tế mô phỏng danh mục: 6.8/10
 - Khả năng mở rộng dữ liệu cực lớn: 5.5/10
 
 ## 3) Điểm mạnh đã đạt chuẩn tốt
@@ -39,9 +39,9 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
 4. Reporting đã vượt mức cơ bản
 - Có metrics, trade-level details, monthly/yearly summary.
 
-## 4) Findings chi tiết theo mức độ nghiêm trọng
+## 4) Phát hiện chi tiết theo mức độ nghiêm trọng
 
-### Critical
+### Mức nghiêm trọng cao nhất
 
 1. Mô hình thực thi cùng bar với giá close có thể tạo thiên lệch lạc quan
 - Hiện trạng: signal được tạo tại bar i và position mở/đóng ngay theo close của bar i.
@@ -54,7 +54,7 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
   - Mặc định chuyển sang `next_bar_open` cho nghiên cứu chống lookahead.
   - Log rõ `signal_time` vs `fill_time` để audit.
 
-### High
+### Mức cao
 
 1. `max_positions` có trong config/request nhưng engine single-asset không thực thi đa vị thế
 - Hiện trạng: cấu hình có `max_positions`, nhưng engine chỉ giữ một `self.position`.
@@ -84,7 +84,7 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
   - Cho phép cấu hình `adjustment_mode` (`raw`, `split_adjusted`, `total_return_approx`).
   - Tối thiểu cảnh báo rõ trong report metadata.
 
-### Medium
+### Mức trung bình
 
 1. Guardrail chống lookahead phụ thuộc vào từng strategy, chưa cưỡng chế ở framework
 - Hiện trạng: một số legacy strategy đã `shift(1)` tốt, nhưng một số strategy dùng current-bar indicator trực tiếp.
@@ -105,7 +105,7 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
 - Khuyến nghị:
   - Tạo test tối thiểu: execution timing, commission/slippage accounting, stop-gap behavior, duplicate data handling.
 
-### Low
+### Mức thấp
 
 1. Chưa mô hình hóa microstructure chi tiết
 - Chưa có bid-ask spread thực tế, queue priority, partial fills, market impact.
@@ -132,7 +132,7 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
 - **Chưa**. Kiến trúc lưu trữ hiện tại là local parquet partition theo năm, rất phù hợp research thực dụng nhưng chưa phải data platform quy mô toàn cầu đa nguồn petabyte.
 - Để tiến tới mức đó cần: object store phân tán, catalog/metadata service, compute distributed, lineage/versioning point-in-time.
 
-## 6) Roadmap nâng cấp đề xuất
+## 6) Lộ trình nâng cấp đề xuất
 
 ### P0 (1-2 tuần)
 
@@ -157,4 +157,4 @@ Hệ thống hiện tại đã vượt mức prototype và ở ngưỡng product
 
 Hệ thống hiện tại **được thiết kế đúng hướng và đủ mạnh cho giai đoạn research/production nhẹ**, nhưng **chưa đạt chuẩn institutional đầy đủ** cho backtest ra quyết định vốn lớn nếu chưa xử lý triệt để execution realism và anti-bias guardrails.
 
-Nếu mục tiêu là “không phải code lại sau này”, kiến trúc nền hiện tại là nền móng tốt. Cần ưu tiên hoàn thành P0/P1 để biến hệ thống từ “good engineering” thành “trustworthy backtesting platform”.
+Nếu mục tiêu là “không phải code lại sau này”, kiến trúc nền hiện tại là nền móng tốt. Cần ưu tiên hoàn thành P0/P1 để biến hệ thống từ “kỹ thuật tốt” thành “nền tảng backtest đáng tin cậy”.

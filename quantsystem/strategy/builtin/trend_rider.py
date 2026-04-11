@@ -1,5 +1,5 @@
 """
-V8 Trend Rider â€” Long-Only Trend Following with Trailing Stop.
+V8 Trend Rider - Long-Only Trend Following with Trailing Stop.
 
 Entry: EMA200 rising + Donchian(10) breakout + impulse bar.
 Exit:  2-ATR initial stop, 3-ATR trailing stop (activates after 1R profit).
@@ -75,7 +75,7 @@ class TrendRider(BaseStrategy):
         if pd.isna(atr):
             return None
 
-        # â”€â”€ TRAILING STOP MANAGEMENT â”€â”€
+        # Trailing stop management
         if self._in_position:
             prev_low = data["low"].iloc[idx - 1]
             if prev_low <= self._trail_stop:
@@ -102,7 +102,7 @@ class TrendRider(BaseStrategy):
                         )
                 return None
 
-        # â”€â”€ ENTRY LOGIC â”€â”€
+        # Entry logic
         open_ = data["open"].iloc[idx]
         ema_trend = data["ema_trend"].iloc[idx]
         atr_pct = data["atr_pct"].iloc[idx]

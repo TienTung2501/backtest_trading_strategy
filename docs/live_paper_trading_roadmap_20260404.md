@@ -1,29 +1,29 @@
-# Live and Paper Trading Roadmap (2026-04-04)
+# Lộ Trình Live Và Paper Trading (2026-04-04)
 
-## 1) Goal
+## 1) Mục tiêu
 
-Extend the same strategy and reporting core from backtest into:
-- paper trading (simulated execution on live market feed)
-- live trading (real broker/exchange execution)
+Mở rộng cùng lõi chiến lược và báo cáo từ backtest sang:
+- paper trading (khớp lệnh mô phỏng trên dữ liệu thị trường thời gian thực)
+- live trading (khớp lệnh thật qua broker/exchange)
 
-without rewriting strategy logic.
+trong khi không phải viết lại logic chiến lược.
 
-## 2) Current foundation
+## 2) Nền tảng hiện có
 
-Already available:
-- strategy registry and config-driven execution
-- domain entities for signal/order/position/trade
-- risk and metric logic reusable from backtest core
-- mode enum in settings (`backtest`, `paper`, `live`)
+Đã sẵn sàng:
+- strategy registry và cơ chế chạy theo cấu hình
+- domain entities cho signal/order/position/trade
+- logic rủi ro và metrics tái sử dụng từ lõi backtest
+- mode enum trong settings (`backtest`, `paper`, `live`)
 
-Not yet implemented end-to-end:
-- execution adapters (paper/live broker gateways)
-- event loop scheduler for bar/tick processing in real time
-- order state lifecycle persistence and reconciliation
+Chưa hoàn thiện end-to-end:
+- execution adapters (cổng khớp lệnh paper/live)
+- event loop scheduler xử lý bar/tick thời gian thực
+- lưu vết vòng đời trạng thái lệnh và đối soát
 
-## 3) Target architecture
+## 3) Kiến trúc mục tiêu
 
-Add these interfaces (application ports):
+Thêm các interface (application ports):
 - MarketDataStreamPort
   - subscribe(symbol, timeframe)
   - on_bar(callback)
@@ -34,77 +34,77 @@ Add these interfaces (application ports):
 - PortfolioStateStorePort
   - save/load positions, orders, fills, balances
 - ClockPort
-  - market time source (real and simulated)
+  - nguồn thời gian thị trường (thật và mô phỏng)
 
-Adapters (infrastructure):
+Adapters ở lớp infrastructure:
 - PaperExecutionAdapter
-- ExchangeExecutionAdapter (Binance, broker APIs, etc.)
-- Redis/Postgres state store adapter
-- WebSocket market feed adapter
+- ExchangeExecutionAdapter (Binance, broker APIs, ...)
+- State store adapter cho Redis/Postgres
+- Market feed adapter qua WebSocket
 
-## 4) Runtime mode model
+## 4) Mô hình chế độ chạy
 
-Recommended CLI mode extension:
+Mở rộng CLI khuyến nghị:
 - `--mode single|portfolio|paper|live`
 
-Config sections:
+Nhóm cấu hình:
 - `paper:`
-  - feed source
-  - fill model (slippage/latency/partial fill)
-  - replay or live stream
+  - nguồn feed
+  - mô hình fill (slippage/latency/partial fill)
+  - chế độ replay hoặc stream trực tiếp
 - `live:`
-  - broker account mapping
-  - order routing policy
-  - kill-switch and guardrails
+  - ánh xạ tài khoản broker
+  - chính sách route lệnh
+  - kill-switch và guardrails
 
-## 5) Reporting for paper/live
+## 5) Báo cáo cho paper/live
 
-Reuse existing summary schema and add mode-specific blocks:
+Tái sử dụng schema summary hiện có, đồng thời bổ sung block theo mode:
 - `reports.execution_quality`
-  - slippage realized, fill latency, rejection rate
+  - slippage thực tế, độ trễ fill, tỷ lệ bị từ chối
 - `reports.risk_monitoring`
-  - intraday drawdown, exposure by symbol/strategy, limits breached
+  - drawdown nội ngày, exposure theo symbol/strategy, mức giới hạn bị vi phạm
 - `reports.operations`
-  - reconnect count, stale feed windows, heartbeat status
+  - số lần reconnect, khoảng feed stale, trạng thái heartbeat
 
-Keep `report_schema_version` and evolve by additive fields only.
+Giữ `report_schema_version` và chỉ mở rộng theo hướng thêm field tương thích ngược.
 
-## 6) Rollout phases
+## 6) Các giai đoạn triển khai
 
-Phase 1: Paper MVP
-- real-time bar ingestion
-- simulated order/fill engine
-- persistent state snapshots
-- same summary/trade reports as backtest plus execution_quality
+Giai đoạn 1: Paper MVP
+- ingest bar thời gian thực
+- engine mô phỏng order/fill
+- snapshot trạng thái có persistence
+- dùng cùng summary/trade reports của backtest, cộng thêm execution_quality
 
-Phase 2: Live shadow mode
-- run live feed + paper execution in parallel
-- compare paper fills vs market prints
-- validate risk controls and operational alerts
+Giai đoạn 2: Live shadow mode
+- chạy feed live song song với paper execution
+- so sánh paper fills với market prints
+- kiểm định risk controls và cảnh báo vận hành
 
-Phase 3: Controlled live
-- small capital limits
+Giai đoạn 3: Live có kiểm soát
+- giới hạn vốn nhỏ
 - kill-switch + circuit breakers
-- full audit trail and reconciliation jobs
+- đầy đủ audit trail và job đối soát
 
-Phase 4: Production hardening
-- HA deployment pattern
-- monitoring dashboards and on-call runbooks
-- compliance logging and retention policy
+Giai đoạn 4: Cứng hóa production
+- mô hình triển khai HA
+- dashboard giám sát và runbook trực vận hành
+- logging tuân thủ và retention policy
 
-## 7) Minimum controls required before live
+## 7) Bộ kiểm soát tối thiểu trước khi bật live
 
-- hard max position/notional caps
-- daily loss and drawdown circuit breakers
-- stale data protection
-- duplicate order prevention
-- idempotent order submission and reconciliation
-- emergency flatten and disable switch
+- giới hạn cứng cho vị thế/notional
+- circuit breaker cho lỗ ngày và drawdown
+- bảo vệ dữ liệu stale
+- chống gửi lệnh trùng lặp
+- bảo đảm idempotent khi gửi lệnh và đối soát
+- cơ chế đóng toàn bộ vị thế khẩn cấp và tắt hệ thống
 
-## 8) Suggested next implementation order
+## 8) Thứ tự triển khai đề xuất
 
-1. Define new ports for streaming/execution/state.
-2. Build PaperExecutionAdapter first.
-3. Add paper mode CLI and config wiring.
-4. Add execution/risk operational report sections.
-5. Add live adapter behind feature flags.
+1. Định nghĩa ports mới cho streaming/execution/state.
+2. Xây PaperExecutionAdapter trước.
+3. Nối dây CLI/config cho paper mode.
+4. Bổ sung các section báo cáo vận hành/rủi ro thực thi.
+5. Thêm live adapter phía sau feature flags.

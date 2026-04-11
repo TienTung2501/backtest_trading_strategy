@@ -47,9 +47,9 @@ reporting:
 - `report`: tên report cần chạy
 - `params`: tham số cho report đó
 
-## 4. Built-in report mặc định
+## 4. Báo cáo tích hợp sẵn mặc định
 
-Report built-in hiện tại:
+Báo cáo tích hợp sẵn hiện tại:
 - `strategy_run_standard`
 
 Report này phục vụ nghiệp vụ đánh giá một chiến lược và trả về:
@@ -106,9 +106,9 @@ reporting:
 - Vẫn mở rộng được qua registry/plugin
 - Dễ onboarding cho người dùng tự viết report phân tích chiến lược
 
-## 8. Visualization chuyên nghiệp
+## 8. Trực quan hóa chuyên nghiệp
 
-Hệ thống đã bổ sung visualization pipeline riêng:
+Hệ thống đã bổ sung pipeline trực quan hóa riêng:
 - `quantsystem/reporting/visualization.py`
 
 Mỗi lần run (`save_charts=true`) sẽ sinh:
@@ -119,7 +119,7 @@ Mỗi lần run (`save_charts=true`) sẽ sinh:
 Artifact charts được ghi vào summary JSON tại:
 - `artifacts.charts`
 
-Output config liên quan:
+Cấu hình đầu ra liên quan:
 - `output.save_charts`
 - `output.chart_format`
 - `output.chart_dpi`

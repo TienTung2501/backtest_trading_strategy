@@ -18,13 +18,13 @@ def calculate_rsi(series: pd.Series, period: int = 14) -> pd.Series:
 class IntradayPullbackV0(BaseStrategy):
     """
     Intraday Pullback Strategy (v0_base) cho khung 1H/4H
-    
-    Ã tÆ°á»Ÿng:
-    - Giao dá»‹ch tháº­n trá»ng vÃ  nhanh dá»±a trÃªn Ä‘á»™ lá»‡ch chuáº©n (Mean Reversion / Pullback).
-    - Trend lá»›n (MA 200) hÆ°á»›ng lÃªn.
-    - Chá»‰ nháº­p Pullback sÃ¢u (RSI < 30) trong lÃ²ng trend tÄƒng Ä‘á»ƒ mua.
-    - Cáº¯t lá»— dá»±a vÃ o % cá»‘ Ä‘á»‹nh (Trailing Stop) hoáº·c ATR (hiá»‡n táº¡i test cá»‘ Ä‘á»‹nh).
-    - ThoÃ¡t ra khi RSI há»“i phá»¥c > 70 (Overbought).
+
+    Ý tưởng:
+    - Giao dịch thận trọng và nhanh dựa trên độ lệch chuẩn (Mean Reversion / Pullback).
+    - Trend lớn (MA 200) hướng lên.
+    - Chỉ mua khi có pullback sâu (RSI < 30) trong xu hướng tăng.
+    - Cắt lỗ dựa vào % cố định (trailing stop) hoặc ATR (phiên bản này dùng % cố định).
+    - Thoát khi RSI hồi phục > 70 (vùng quá mua).
     """
     def __init__(self, params=None):
         super().__init__(params)
@@ -32,7 +32,7 @@ class IntradayPullbackV0(BaseStrategy):
         self.rsi_period = self.params.get('rsi_period', 14)
         self.rsi_buy = self.params.get('rsi_buy', 30)
         self.rsi_sell = self.params.get('rsi_sell', 70)
-        # 1.5% stop loss (ráº¥t há»£p cho intraday)
+        # 1.5% stop loss (rất hợp cho intraday)
         self.stop_loss_pct = self.params.get('stop_loss_pct', 0.015) 
 
     def calculate_indicators(self, data: pd.DataFrame) -> dict:
@@ -41,9 +41,9 @@ class IntradayPullbackV0(BaseStrategy):
         low = data['low']
 
         indicators = {}
-        # Lá»c trend (shift 1 Ä‘á»ƒ trÃ¡nh nhÃ¬n trá»™m tÆ°Æ¡ng lai)
+        # Lọc trend (shift 1 để tránh nhìn trộm tương lai)
         indicators['regime_ma'] = close.rolling(self.regime_period).mean().shift(1)
-        # TÃ­nh RSI
+        # Tính RSI
         rsi_raw = calculate_rsi(close, self.rsi_period)
         indicators['rsi'] = rsi_raw.shift(1)
         
@@ -62,7 +62,7 @@ class IntradayPullbackV0(BaseStrategy):
         if pd.isna(prev_ma) or pd.isna(prev_rsi):
             return None
 
-        # SIGNAL 1: Pullback mua (giÃ¡ náº±m trÃªn MA200 nhÆ°ng bá»‹ nÃ©n vÃ¬ RSI < 30 do oversold cá»¥c bá»™)
+        # SIGNAL 1: Pullback mua (giá nằm trên MA200 nhưng bị nén vì RSI < 30 do oversold cục bộ)
         if current_bar['open'] > prev_ma and prev_rsi < self.rsi_buy:
             stop_loss_price = close * (1 - self.stop_loss_pct)
             return Signal(
@@ -75,7 +75,7 @@ class IntradayPullbackV0(BaseStrategy):
                 reason=f"1H/4H Oversold (RSI: {prev_rsi:.1f} < 30)"
             )
 
-        # SIGNAL 2: ThoÃ¡t ra khi nhá»‹p nÃ©n Ä‘Ã£ báº­t lÃªn cáº¡n kiá»‡t (RSI > 70)
+        # SIGNAL 2: Thoát ra khi nhịp nén đã bật lên cạn kiệt (RSI > 70)
         if prev_rsi > self.rsi_sell:
             return Signal(
                 signal_type=SignalType.CLOSE,
@@ -85,7 +85,7 @@ class IntradayPullbackV0(BaseStrategy):
                 reason="Mean Reversion Take Profit"
             )
 
-        # Trailing/cáº­p nháº­t stop
+        # Trailing/cập nhật stop
         return None
 
 

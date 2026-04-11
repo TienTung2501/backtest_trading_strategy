@@ -10,25 +10,25 @@
 
 ## 2. Tài liệu chuyên đề
 
-- Kiến trúc clean architecture: `docs/clean_architecture.md`
-- Chuẩn dữ liệu và reporting: `docs/data_and_reporting_standards.md`
+- Kiến trúc phân lớp Clean Architecture: `docs/clean_architecture.md`
+- Chuẩn dữ liệu và báo cáo: `docs/data_and_reporting_standards.md`
 - Runbook vận hành dữ liệu: `docs/data_operations_runbook.md`
-- Báo cáo modular reporting: `docs/modular_reporting_implementation_report_20260406.md`
+- Báo cáo tái cấu trúc báo cáo một tầng: `docs/modular_reporting_implementation_report_20260406.md`
 - Mẫu báo cáo chiến lược: `docs/strategy_report_template.md`
 
-## 3. Tài liệu kiểm toán và roadmap
+## 3. Tài liệu kiểm toán và lộ trình
 
 - Audit hệ thống: `docs/backtest_system_audit_report_20260406.md`
 - Tái đánh giá sau cải tiến: `docs/backtest_system_reassessment_report_20260406.md`
-- Roadmap live/paper trading: `docs/live_paper_trading_roadmap_20260404.md`
+- Lộ trình live/paper trading: `docs/live_paper_trading_roadmap_20260404.md`
 
 ## 4. Tài liệu kết quả chạy mẫu
 
 - Báo cáo TrendFollowing BTC: `docs/trendfollowing_btc_full_report_20260406.md`
 - Tổng hợp universe 1d gần nhất: xem thư mục `results/universe_trend_following_1d_*`
-- Portfolio research mẫu: xem thư mục `results/portfolio__trend_following__mixed__portfolio_institutional_standard__*`
+- Danh mục nghiên cứu mẫu: xem thư mục `results/portfolio__trend_following__mixed__portfolio_institutional_standard__*`
 
 ## 5. Ghi chú chuẩn tài liệu
 
-- Tài liệu mới ưu tiên tiếng Việt có dấu để dễ đọc và dễ bàn giao.
-- Các tài liệu lịch sử giữ nguyên để truy vết tiến trình thay đổi qua thời gian.
+- Tài liệu trong dự án được ưu tiên tiếng Việt có dấu để dễ đọc và dễ bàn giao.
+- Chỉ giữ nguyên các tên kỹ thuật bắt buộc (tên lớp, khóa cấu hình, lệnh CLI, schema).

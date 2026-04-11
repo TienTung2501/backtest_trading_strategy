@@ -1,41 +1,41 @@
-# Clean Architecture Blueprint
+# Bản Thiết Kế Clean Architecture
 
-## Dependency direction
+## Hướng phụ thuộc
 
-Allowed direction:
+Hướng hợp lệ:
 
 interfaces -> application -> domain
 infrastructure -> application -> domain
 
-Forbidden direction:
+Hướng cấm:
 
-- domain importing infrastructure/interfaces
-- application importing interfaces
+- domain import infrastructure/interfaces
+- application import interfaces
 
-## Layer responsibilities
+## Trách nhiệm từng lớp
 
-### Domain
-- Core business entities
-- Trading invariants and trading rules
-- Backtest engine and metrics logic
-- No I/O concerns
+### Miền Nghiệp Vụ (Domain)
+- Thực thể nghiệp vụ cốt lõi
+- Luật giao dịch và bất biến nghiệp vụ
+- Engine backtest và logic tính toán chỉ số
+- Không chứa I/O
 
-### Application
-- Use-case orchestration
-- Coordinates entities + domain services
-- Depends on abstraction ports for external systems
+### Ứng Dụng (Application)
+- Điều phối use case
+- Kết nối entities với domain services
+- Chỉ phụ thuộc vào abstraction ports cho hệ thống ngoài
 
-### Infrastructure
-- Implements ports from application
-- File/database/exchange adapters
-- Strategy factory/registry adapters
+### Hạ Tầng (Infrastructure)
+- Cài đặt các ports từ application
+- Adapter cho file/database/exchange
+- Adapter factory/registry cho strategy
 
-### Interfaces
-- CLI/API controllers
-- Input parsing and output formatting
-- Calls application use-cases only
+### Giao Diện Tích Hợp (Interfaces)
+- Bộ điều khiển CLI/API
+- Parse input và định dạng output
+- Chỉ gọi application use cases
 
-## Current concrete mapping
+## Ánh xạ hiện tại trong mã nguồn
 
 - Domain entities: `quantsystem/domain/entities/*`
 - Domain services: `quantsystem/domain/services/*`
@@ -44,11 +44,11 @@ Forbidden direction:
 	- `quantsystem/application/use_cases/run_portfolio_backtest.py`
 	- `quantsystem/application/use_cases/sync_market_data.py`
 - Data adapter: `quantsystem/infrastructure/market_data/parquet_feed.py`
-- External fetch adapter: `quantsystem/infrastructure/market_data/yfinance_fetcher.py`
+- Adapter fetch dữ liệu ngoài: `quantsystem/infrastructure/market_data/yfinance_fetcher.py`
 - Strategy adapter: `quantsystem/infrastructure/strategy/registry_adapter.py`
 - CLI adapter: `quantsystem/interfaces/cli/backtest_cli.py`
 
-## Migration status
+## Trạng thái chuyển đổi
 
-- Old compatibility facade packages were removed after import migration.
-- Source of truth is now fully in the clean layers listed above.
+- Các gói tương thích cũ đã được loại bỏ sau khi hoàn tất migrate import.
+- Nguồn chuẩn duy nhất hiện nằm trọn trong các lớp clean architecture nêu trên.

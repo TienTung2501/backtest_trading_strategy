@@ -2,25 +2,25 @@
 5-Minute Strategy Research on BTC.
 
 Iteration History (all on 5m BTC, 0.075% comm + 0.02% slip):
-    V1: MR RSI+BB, TP=BB mid, SL=1.5 ATR â†’ 247 trades, PF 0.26, -48.85%
-    V2: Confirmed reversion, static TP â†’ 509 trades, PF 0.02, -76.64%
-    V3: MR + wider SL(3ATR) + time exit â†’ 596 trades, PF 0.51, -56.85%
-    V4: BB squeeze breakout â†’ 808 trades, PF 0.26, -79%
-    V5: MR entry + trailing exit â†’ 580 trades, PF 0.42, -63.74%
-    V6: EMA cross trend follow â†’ 869 trades, PF 0.51, -74.76%
-    V7: Long-only bull regime + EMA trailing â†’ PHANTOM PROFITS (engine bug)
-    V7b: V7 fixed (no SL above entry) â†’ 1027 trades, PF 0.53, -77%
-    V8: TP at EMA(100) + min_rr=0.5 â†’ 844 trades, PF 0.80, -60%
-    V8a: TP at EMA(100) + min_rr=1.0 â†’ 534 trades, PF 0.84, -41%
+    V1: MR RSI+BB, TP=BB mid, SL=1.5 ATR -> 247 trades, PF 0.26, -48.85%
+    V2: Confirmed reversion, static TP -> 509 trades, PF 0.02, -76.64%
+    V3: MR + wider SL(3ATR) + time exit -> 596 trades, PF 0.51, -56.85%
+    V4: BB squeeze breakout -> 808 trades, PF 0.26, -79%
+    V5: MR entry + trailing exit -> 580 trades, PF 0.42, -63.74%
+    V6: EMA cross trend follow -> 869 trades, PF 0.51, -74.76%
+    V7: Long-only bull regime + EMA trailing -> PHANTOM PROFITS (engine bug)
+    V7b: V7 fixed (no SL above entry) -> 1027 trades, PF 0.53, -77%
+    V8: TP at EMA(100) + min_rr=0.5 -> 844 trades, PF 0.80, -60%
+    V8a: TP at EMA(100) + min_rr=1.0 -> 534 trades, PF 0.84, -41%
 
     Insights:
     - Mean reversion entries ARE good (TP at EMA hits 98-100%)
     - SL is the MAIN destroyer: 50% of trades hit SL before reaching TP
-    - On 5m, intra-bar spikes trigger SL converting winnersâ†’losers
+    - On 5m, intra-bar spikes trigger SL converting winners -> losers
     - Need to ELIMINATE the SL exit as a regular exit mechanism
     - Use time-based exit: hold N bars, let mean reversion work
 
-    V9 â€” TIME-BASED EXIT WITH DISASTER STOP ONLY
+    V9 - TIME-BASED EXIT WITH DISASTER STOP ONLY
     Core insight: price reverts from oversold within 20-40 bars.
     Don't let a tight SL cut winners. Use time as the exit, not price.
     1. LONG ONLY in bull regime (EMA100 > EMA500)
@@ -28,7 +28,7 @@ Iteration History (all on 5m BTC, 0.075% comm + 0.02% slip):
     3. Disaster SL: 5*ATR (very wide, rarely hit)
     4. TP: EMA(100) at entry time (reversion target)
     5. Time exit: close after 30 bars if TP not hit
-    6. Position sized to disaster SL (small positions â†’ low cost)
+    6. Position sized to disaster SL (small positions -> low cost)
 """
 
 import pandas as pd
@@ -40,7 +40,7 @@ from .base import BaseStrategy, Signal, SignalType
 
 class MicroReversion(BaseStrategy):
     """
-    V9 â€” Time-Based Exit with Disaster Stop.
+    V9 - Time-Based Exit with Disaster Stop.
     Buy deep dips in bull regime, exit after N bars or at EMA target.
     """
 
@@ -153,7 +153,7 @@ class MicroReversion(BaseStrategy):
         symbol = data.attrs.get("symbol", "ASSET")
         ts = data.index[idx]
 
-        # â”€â”€ POSITION MANAGEMENT â”€â”€
+        # Position management
         if self._in_position:
             bars_held = idx - self._entry_bar
 
@@ -175,15 +175,15 @@ class MicroReversion(BaseStrategy):
 
             return None
 
-        # â”€â”€ COOLDOWN â”€â”€
+        # Cooldown
         if idx - self._last_signal_bar < self.params["cooldown_bars"]:
             return None
 
-        # â”€â”€ BULL REGIME CHECK â”€â”€
+        # Bull regime check
         if fast_trend <= slow_trend:
             return None  # Not in bull regime
 
-        # â”€â”€ LONG ENTRY (dip-buy in bull regime) â”€â”€
+        # Long entry (dip-buy in bull regime)
         if (close > fast_trend * 0.97
                 and rsi < self.params["rsi_oversold"]
                 and close < bb_lower
@@ -191,7 +191,7 @@ class MicroReversion(BaseStrategy):
                 and (pd.isna(vol_ratio) or vol_ratio < 1.5)):
 
             stop_loss = close - atr * self.params["atr_stop_mult"]
-            take_profit = fast_trend  # TP at EMA(100) â€” mean reversion target
+            take_profit = fast_trend  # TP at EMA(100) - mean reversion target
 
             # R:R filter
             sl_dist = close - stop_loss

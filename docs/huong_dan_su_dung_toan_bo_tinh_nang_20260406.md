@@ -201,7 +201,7 @@ Ví dụ một leg:
 - report
 - params
 
-Built-in report:
+Báo cáo tích hợp sẵn:
 - strategy_run_standard
 - portfolio_institutional_standard
 
@@ -253,7 +253,7 @@ Lệnh chạy:
 python main.py --config run_portfolio_trendfollowing_research.yaml
 ```
 
-Portfolio mẫu gồm 6 legs:
+Danh mục mẫu gồm 6 leg:
 - NASDAQ_X
 - SP500_X
 - GLD
@@ -263,9 +263,9 @@ Portfolio mẫu gồm 6 legs:
 
 Report dùng: `portfolio_institutional_standard`.
 
-## 7. Mở rộng report plugin
+## 7. Mở rộng plugin báo cáo
 
-### 7.1. Tạo plugin report mới
+### 7.1. Tạo plugin báo cáo mới
 
 Tạo class kế thừa `BaseReport`, implement `generate(context)`.
 
