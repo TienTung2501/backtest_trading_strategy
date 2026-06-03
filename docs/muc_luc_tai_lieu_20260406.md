@@ -12,6 +12,7 @@
 
 - Kiến trúc phân lớp Clean Architecture: `docs/clean_architecture.md`
 - Chuẩn dữ liệu và báo cáo: `docs/data_and_reporting_standards.md`
+- Hướng dẫn dùng NumPy/Pandas theo nghiệp vụ: `docs/huong_dan_numpy_pandas_trong_du_an_20260422.md`
 - Runbook vận hành dữ liệu: `docs/data_operations_runbook.md`
 - Báo cáo tái cấu trúc báo cáo một tầng: `docs/modular_reporting_implementation_report_20260406.md`
 - Mẫu báo cáo chiến lược: `docs/strategy_report_template.md`

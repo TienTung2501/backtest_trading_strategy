@@ -17,6 +17,11 @@ from .run_live_trading import (
 	LiveTradingRunResponse,
 	RunLiveTradingUseCase,
 )
+from .run_correlation_analysis import (
+	CorrelationAnalysisRequest,
+	CorrelationAnalysisResponse,
+	RunCorrelationAnalysisUseCase,
+)
 
 __all__ = [
 	"BacktestRunRequest",
@@ -36,4 +41,7 @@ __all__ = [
 	"LiveTradingRunRequest",
 	"LiveTradingRunResponse",
 	"RunLiveTradingUseCase",
+	"CorrelationAnalysisRequest",
+	"CorrelationAnalysisResponse",
+	"RunCorrelationAnalysisUseCase",
 ]

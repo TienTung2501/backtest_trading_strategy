@@ -9,13 +9,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+import pandas as pd
+
 from quantsystem.application.use_cases import (
     BacktestRunRequest,
+    CorrelationAnalysisRequest,
     LiveTradingRunRequest,
     PortfolioLegRequest,
     PortfolioRunRequest,
     PaperTradingRunRequest,
     RunBacktestUseCase,
+    RunCorrelationAnalysisUseCase,
     RunLiveTradingUseCase,
     RunPaperTradingUseCase,
     RunPortfolioBacktestUseCase,
@@ -65,6 +69,25 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fetch-yf", action="store_true", help="Fetch market data from Yahoo Finance and store")
     parser.add_argument("--source-symbol", help="Source symbol for provider (e.g. BTC-USD) when fetching")
     parser.add_argument("--overwrite-data", action="store_true", help="Overwrite stored data during fetch")
+
+    parser.add_argument("--correlation", action="store_true", help="Run correlation analysis and exit")
+    parser.add_argument("--corr-symbols", help="Comma-separated symbols for correlation analysis")
+    parser.add_argument("--corr-base", help="Base symbol for pairwise/rolling correlation")
+    parser.add_argument(
+        "--corr-return",
+        choices=["log", "simple"],
+        default="log",
+        help="Return type used for correlation",
+    )
+    parser.add_argument(
+        "--corr-method",
+        choices=["pearson", "spearman"],
+        default="pearson",
+        help="Correlation method",
+    )
+    parser.add_argument("--corr-price-field", default="close", help="Price field (close/open/high/low)")
+    parser.add_argument("--corr-rolling-window", type=int, help="Rolling window size in bars")
+    parser.add_argument("--corr-min-overlap", type=int, default=60, help="Minimum overlapping bars required")
 
     parser.add_argument("--strategy", help="Override strategy name (single mode)")
     parser.add_argument("--symbol", help="Override symbol")
@@ -300,6 +323,28 @@ def build_portfolio_request(config: RuntimeConfig) -> PortfolioRunRequest:
     )
 
 
+def build_correlation_request(config: RuntimeConfig, args: argparse.Namespace) -> CorrelationAnalysisRequest:
+    if not args.corr_symbols:
+        raise ValueError("--corr-symbols is required for --correlation")
+
+    symbols = _parse_symbol_list(args.corr_symbols)
+    if len(symbols) < 2:
+        raise ValueError("--corr-symbols must include at least two symbols")
+
+    return CorrelationAnalysisRequest(
+        symbols=symbols,
+        timeframe=config.timeframe,
+        start_date=config.start_date,
+        end_date=config.end_date,
+        price_field=str(args.corr_price_field or "close").strip(),
+        return_type=str(args.corr_return or "log").strip(),
+        method=str(args.corr_method or "pearson").strip(),
+        base_symbol=str(args.corr_base).strip() if args.corr_base else None,
+        rolling_window=args.corr_rolling_window,
+        min_overlap=int(args.corr_min_overlap or 0),
+    )
+
+
 def run_data_fetch(config: RuntimeConfig, args: argparse.Namespace, market_data: HistoricalDataFeed) -> None:
     source_symbol = args.source_symbol or config.symbol
 
@@ -435,6 +480,77 @@ def persist_summary_only(config: RuntimeConfig, payload: Dict[str, Any], run_slu
         with summary_path.open("w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, default=_json_default)
         print(f"Saved summary: {summary_path}")
+
+
+def persist_correlation_outputs(
+    config: RuntimeConfig,
+    payload: Dict[str, Any],
+    response,
+    run_slug: str,
+) -> None:
+    out_dir = _resolve_run_output_dir(config, payload, run_slug)
+    artifacts: Dict[str, str] = {}
+
+    if config.output.save_trades_csv:
+        matrix_path = out_dir / f"{run_slug}_correlation_matrix.csv"
+        response.correlation_matrix.to_csv(matrix_path)
+        artifacts["correlation_matrix_csv"] = str(matrix_path)
+
+        pairwise_path = out_dir / f"{run_slug}_correlation_pairwise.csv"
+        pd.DataFrame(response.pairwise).to_csv(pairwise_path, index=False)
+        artifacts["pairwise_csv"] = str(pairwise_path)
+
+        if response.rolling is not None and not response.rolling.empty:
+            rolling_path = out_dir / f"{run_slug}_rolling_correlation.csv"
+            response.rolling.to_csv(rolling_path)
+            artifacts["rolling_correlation_csv"] = str(rolling_path)
+
+    if artifacts:
+        payload.setdefault("artifacts", {})["analysis_csvs"] = artifacts
+
+    if config.output.save_summary_json:
+        summary_path = out_dir / f"{run_slug}_correlation_summary.json"
+        with summary_path.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, default=_json_default)
+        print(f"Saved summary: {summary_path}")
+
+    for label, path in artifacts.items():
+        print(f"Saved {label.replace('_', ' ')}: {path}")
+
+
+def _correlation_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
+    summary = response.summary
+    base_symbol = summary.get("base_symbol") or "MULTI_ASSET"
+
+    return {
+        "report_schema_version": "1.0.0",
+        "run": {
+            "mode": "analysis",
+            "strategy": "correlation",
+            "symbol": base_symbol,
+            "timeframe": summary.get("timeframe", config.timeframe),
+            "start": summary.get("start"),
+            "end": summary.get("end"),
+            "storage_dir": config.storage_dir,
+            "report": {
+                "name": "correlation_analysis",
+                "params": {
+                    "method": summary.get("method"),
+                    "return_type": summary.get("return_type"),
+                    "price_field": summary.get("price_field"),
+                },
+            },
+            "analysis": {
+                "symbols": summary.get("symbols"),
+                "base_symbol": summary.get("base_symbol"),
+                "rolling_window": summary.get("rolling_window"),
+                "min_overlap": summary.get("min_overlap"),
+            },
+        },
+        "summary": summary,
+        "correlation_matrix": response.correlation_matrix.to_dict(),
+        "pairwise": response.pairwise,
+    }
 
 
 def _single_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
@@ -864,6 +980,14 @@ def _json_default(value: Any) -> Any:
     return str(value)
 
 
+def _parse_symbol_list(value: str) -> List[str]:
+    text = str(value or "").strip()
+    if not text:
+        return []
+    parts = re.split(r"[\s,]+", text)
+    return [part.strip() for part in parts if part.strip()]
+
+
 def _coerce_scalar(value: str) -> Any:
     lower = value.lower()
     if lower in ("true", "false"):
@@ -929,6 +1053,28 @@ def run_cli() -> None:
 
     if args.fetch_yf:
         run_data_fetch(config, args, market_data)
+        return
+
+    if args.correlation:
+        correlation_request = build_correlation_request(config, args)
+        correlation_use_case = RunCorrelationAnalysisUseCase(market_data=market_data)
+        correlation_response = correlation_use_case.execute(correlation_request)
+
+        if config.output.print_summary:
+            print(
+                json.dumps(
+                    {
+                        "summary": correlation_response.summary,
+                        "pairwise": correlation_response.pairwise,
+                    },
+                    indent=2,
+                    default=_json_default,
+                )
+            )
+
+        payload = _correlation_payload(config, correlation_response)
+        run_slug = _build_run_slug(payload)
+        persist_correlation_outputs(config, payload, correlation_response, run_slug)
         return
 
     single_use_case = RunBacktestUseCase(market_data=market_data, strategy_factory=registry)

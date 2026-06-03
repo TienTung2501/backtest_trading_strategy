@@ -52,6 +52,7 @@ class StrategyRegistry:
             return
 
         from quantsystem.strategy.builtin.trend_rider import TrendRider
+        from quantsystem.strategy.builtin.microstructure_5m import Microstructure5m
         from quantsystem.strategy.legacy.manual_alpha_trend import ManualAlphaTrend, ManualAlphaTrendV2
         from quantsystem.strategy.legacy.mean_reversion import (
             BollingerMeanReversion,
@@ -74,6 +75,12 @@ class StrategyRegistry:
         from quantsystem.strategy.legacy.trend_following import V0BaseTrendFollowing, V1ADXTrendFollowing
 
         cls.register("trend_rider", TrendRider, aliases=["trendrider"], source="builtin")
+        cls.register(
+            "microstructure_5m",
+            Microstructure5m,
+            aliases=["microstructure5m", "ms_5m"],
+            source="builtin",
+        )
 
         cls.register("manual_alpha_trend", ManualAlphaTrend, source="legacy")
         cls.register("manual_alpha_trend_v2", ManualAlphaTrendV2, source="legacy")
