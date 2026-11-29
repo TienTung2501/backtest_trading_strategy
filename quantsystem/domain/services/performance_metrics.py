@@ -72,7 +72,15 @@ def compute_metrics(
             runs = np.diff(np.where(np.concatenate(([in_dd[0]], in_dd[:-1] != in_dd[1:], [True])))[0])[::2]
             max_dd_duration = int(runs.max()) if len(runs) > 0 else 0
 
-    sharpe = sortino = calmar = 0.0
+    sharpe = sortino = calmar = cagr = 0.0
+    if equity_curve is not None and len(equity_curve) > 1:
+        if initial_capital > 0 and actual_final > 0 and periods_per_year > 0:
+            years = len(equity_curve) / periods_per_year
+            if years > 0:
+                cagr = float((actual_final / initial_capital) ** (1.0 / years) - 1.0)
+                if max_dd != 0:
+                    calmar = float(cagr / abs(max_dd))
+
     if equity_curve is not None and len(equity_curve) > 2:
         returns = equity_curve.pct_change().dropna()
         if len(returns) > 0 and returns.std() > 0:
@@ -83,12 +91,6 @@ def compute_metrics(
             if len(downside) > 0 and downside.std() > 0:
                 sortino = float(excess / downside.std() * np.sqrt(periods_per_year))
 
-        if max_dd != 0 and initial_capital > 0 and actual_final > 0:
-            years = len(equity_curve) / periods_per_year if periods_per_year > 0 else 0.0
-            if years > 0:
-                annual_return = float((actual_final / initial_capital) ** (1.0 / years) - 1.0)
-                calmar = float(annual_return / abs(max_dd))
-
     avg_bars = float(bars_held.mean()) if len(bars_held) > 0 else 0.0
 
     return {
@@ -98,12 +100,14 @@ def compute_metrics(
         "win_rate": win_rate,
         "total_pnl": total_pnl,
         "total_return": total_return,
+        "cagr": cagr,
         "final_capital": actual_final,
         "gross_profit": gross_profit,
         "gross_loss": gross_loss,
         "profit_factor": profit_factor,
         "expectancy": expectancy,
         "expectancy_pct": expectancy_pct,
+        "expectancy_r": avg_r,
         "avg_win": avg_win,
         "avg_loss": avg_loss,
         "avg_r_multiple": avg_r,
@@ -142,12 +146,14 @@ def _empty_metrics(initial_capital: float) -> Dict[str, Any]:
         "win_rate": 0.0,
         "total_pnl": 0.0,
         "total_return": 0.0,
+        "cagr": 0.0,
         "final_capital": initial_capital,
         "gross_profit": 0.0,
         "gross_loss": 0.0,
         "profit_factor": 0.0,
         "expectancy": 0.0,
         "expectancy_pct": 0.0,
+        "expectancy_r": 0.0,
         "avg_win": 0.0,
         "avg_loss": 0.0,
         "avg_r_multiple": 0.0,

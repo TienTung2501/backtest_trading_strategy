@@ -10,8 +10,9 @@ from .correlation_analysis import (
 	summarize_series,
 )
 from .performance_metrics import compute_metrics
-from .monte_carlo import monte_carlo_simulation
+from .monte_carlo import monte_carlo_r_bootstrap, monte_carlo_simulation
 from .reporting import build_periodic_summary, build_symbol_summary, build_trade_details
+from .risk_engine import RiskEngineConfig, RiskMode, ThreeLayerRiskEngine
 
 __all__ = [
 	"BacktestEngine",
@@ -23,7 +24,11 @@ __all__ = [
 	"compute_metrics",
 	"compute_rolling_correlations",
 	"extract_price_series",
+	"monte_carlo_r_bootstrap",
 	"monte_carlo_simulation",
+	"RiskEngineConfig",
+	"RiskMode",
+	"ThreeLayerRiskEngine",
 	"build_trade_details",
 	"build_symbol_summary",
 	"build_periodic_summary",

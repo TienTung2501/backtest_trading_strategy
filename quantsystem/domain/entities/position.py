@@ -34,7 +34,24 @@ class Position:
     max_favorable_excursion: float = 0.0
     max_adverse_excursion: float = 0.0
 
+    # Accounting & advanced management (optional, backward-compatible defaults)
+    initial_quantity: float = 0.0
+    initial_risk_dollars: float = 0.0
+    entry_commission: float = 0.0
+    realized_partial_pnl: float = 0.0
+    realized_partial_commission: float = 0.0
+    partial_tp_price: Optional[float] = None
+    partial_tp_fraction: float = 0.0
+    partial_tp_done: bool = False
+    move_sl_to_be_on_partial: bool = False
+    trailing_atr_mult: Optional[float] = None
+    trailing_atr_column: str = "atr_14"
+
     metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.initial_quantity <= 0.0:
+            self.initial_quantity = self.quantity
 
     @property
     def is_long(self) -> bool:
@@ -64,5 +81,16 @@ class Position:
             current_take_profit=self.current_take_profit,
             max_favorable_excursion=self.max_favorable_excursion,
             max_adverse_excursion=self.max_adverse_excursion,
+            initial_quantity=self.initial_quantity,
+            initial_risk_dollars=self.initial_risk_dollars,
+            entry_commission=self.entry_commission,
+            realized_partial_pnl=self.realized_partial_pnl,
+            realized_partial_commission=self.realized_partial_commission,
+            partial_tp_price=self.partial_tp_price,
+            partial_tp_fraction=self.partial_tp_fraction,
+            partial_tp_done=self.partial_tp_done,
+            move_sl_to_be_on_partial=self.move_sl_to_be_on_partial,
+            trailing_atr_mult=self.trailing_atr_mult,
+            trailing_atr_column=self.trailing_atr_column,
             metadata=self.metadata,
         )

@@ -1,0 +1,60 @@
+# =============================================================================
+# Antigravity AI Context Ignore Rules (QuantSystem)
+# Kế thừa từ .gitignore và mở rộng cho thư mục nặng / dữ liệu lớn / secrets
+# =============================================================================
+
+# Secrets & Environment files
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Virtual environments & generic heavy build/dependency folders
+.venv/
+venv/
+env/
+ENV/
+node_modules/
+target/
+
+# IDE & OS metadata
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime outputs, charts & logs
+results/
+logs/
+*.log
+
+# Large local datasets & binary data files
+storage/candles/**/*.parquet
+storage/candles/**/__pycache__/
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.sqlite
+*.db
+
+# Legacy bundled source dumps / large local archives
+all_code.txt
+all_code_final_v3.txt
+compositecode.md

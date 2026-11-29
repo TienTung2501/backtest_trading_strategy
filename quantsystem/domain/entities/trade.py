@@ -38,6 +38,7 @@ class TradeRecord:
     pnl: float = 0.0
     pnl_percent: float = 0.0
     r_multiple: float = 0.0
+    initial_risk_dollars: Optional[float] = None
 
     mae: float = 0.0
     mfe: float = 0.0
@@ -75,6 +76,7 @@ class TradeRecord:
             "pnl": self.pnl,
             "pnl_percent": self.pnl_percent,
             "r_multiple": self.r_multiple,
+            "initial_risk_dollars": self.initial_risk_dollars,
             "commission": self.commission,
             "bars_held": self.bars_held,
         }

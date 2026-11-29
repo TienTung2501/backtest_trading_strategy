@@ -1,4 +1,4 @@
-from .settings import BacktestConfig, TradingMode
+from .settings import BacktestConfig, RiskEngineConfig, RiskMode, TradingMode
 from .runtime import (
 	LiveSettings,
 	OutputSettings,
@@ -11,6 +11,8 @@ from .runtime import (
 
 __all__ = [
 	"BacktestConfig",
+	"RiskEngineConfig",
+	"RiskMode",
 	"TradingMode",
 	"RuntimeConfig",
 	"OutputSettings",

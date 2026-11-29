@@ -53,6 +53,10 @@ class StrategyRegistry:
 
         from quantsystem.strategy.builtin.trend_rider import TrendRider
         from quantsystem.strategy.builtin.microstructure_5m import Microstructure5m
+        from quantsystem.strategy.builtin.breakout_retest import BreakoutRetest
+        from quantsystem.strategy.builtin.session_liquidity_sweep import SessionLiquiditySweep
+        from quantsystem.strategy.builtin.volatility_compression_breakout import VolatilityCompressionBreakout
+        from quantsystem.strategy.builtin.time_series_momentum import TimeSeriesMomentum
         from quantsystem.strategy.legacy.manual_alpha_trend import ManualAlphaTrend, ManualAlphaTrendV2
         from quantsystem.strategy.legacy.mean_reversion import (
             BollingerMeanReversion,
@@ -79,6 +83,30 @@ class StrategyRegistry:
             "microstructure_5m",
             Microstructure5m,
             aliases=["microstructure5m", "ms_5m"],
+            source="builtin",
+        )
+        cls.register(
+            "breakout_retest",
+            BreakoutRetest,
+            aliases=["breakout_retest_sr", "breakout_retest_v1"],
+            source="builtin",
+        )
+        cls.register(
+            "session_liquidity_sweep",
+            SessionLiquiditySweep,
+            aliases=["strategy_a", "liquidity_sweep"],
+            source="builtin",
+        )
+        cls.register(
+            "volatility_compression_breakout",
+            VolatilityCompressionBreakout,
+            aliases=["strategy_b", "vol_compression_breakout"],
+            source="builtin",
+        )
+        cls.register(
+            "time_series_momentum",
+            TimeSeriesMomentum,
+            aliases=["strategy_c", "ts_momentum"],
             source="builtin",
         )
 

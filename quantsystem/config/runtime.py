@@ -67,6 +67,7 @@ class RuntimeConfig:
     commission_rate: float = 0.001
     min_commission: float = 0.0
     slippage_rate: float = 0.0005
+    spread_rate: float = 0.0
     slippage_model: str = "fixed"
     slippage_volatility_multiplier: float = 0.0
     slippage_max_rate: float = 0.01
@@ -190,6 +191,7 @@ def load_runtime_config(config_path: str | Path) -> RuntimeConfig:
         commission_rate=float(selected_cfg.get("commission_rate", selected_cfg.get("commission", run_cfg.get("commission", 0.001)))),
         min_commission=float(selected_cfg.get("min_commission", run_cfg.get("min_commission", 0.0))),
         slippage_rate=float(selected_cfg.get("slippage_rate", selected_cfg.get("slippage", run_cfg.get("slippage", 0.0005)))),
+        spread_rate=float(selected_cfg.get("spread_rate", selected_cfg.get("spread", run_cfg.get("spread_rate", run_cfg.get("spread", 0.0))))),
         slippage_model=str(selected_cfg.get("slippage_model", run_cfg.get("slippage_model", "fixed"))),
         slippage_volatility_multiplier=float(
             selected_cfg.get("slippage_volatility_multiplier", run_cfg.get("slippage_volatility_multiplier", 0.0))

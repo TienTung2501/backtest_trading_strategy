@@ -23,8 +23,10 @@ from quantsystem.application.use_cases import (
     RunLiveTradingUseCase,
     RunPaperTradingUseCase,
     RunPortfolioBacktestUseCase,
+    RunValidationProtocolUseCase,
     SyncMarketDataRequest,
     SyncMarketDataUseCase,
+    ValidationProtocolRequest,
 )
 from quantsystem.config import RuntimeConfig, load_runtime_config
 from quantsystem.infrastructure.execution import DryRunLiveExecutionAdapter, PaperExecutionAdapter
@@ -99,6 +101,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--commission", type=float, help="Override commission rate")
     parser.add_argument("--min-commission", type=float, help="Override minimum commission per order")
     parser.add_argument("--slippage", type=float, help="Override slippage rate")
+    parser.add_argument("--spread", type=float, help="Override full bid-ask spread rate")
+    parser.add_argument(
+        "--validation-protocol",
+        action="store_true",
+        help="Run the 3x2 microstructure + Kelly validation protocol and exit",
+    )
+    parser.add_argument("--validation-seed", type=int, default=42, help="Deterministic seed for validation Monte Carlo")
+    parser.add_argument("--validation-mc-sims", type=int, default=1000, help="Bootstrap simulations for validation protocol")
+    parser.add_argument("--validation-skip-plateau", action="store_true", help="Skip Strategy A 5x5 parameter plateau scan")
     parser.add_argument(
         "--execution-mode",
         choices=["next_bar_open", "next_bar_vwap", "on_close"],
@@ -165,6 +176,8 @@ def apply_overrides(config: RuntimeConfig, args: argparse.Namespace) -> RuntimeC
         config.min_commission = args.min_commission
     if args.slippage is not None:
         config.slippage_rate = args.slippage
+    if args.spread is not None:
+        config.spread_rate = args.spread
     if args.execution_mode:
         config.execution_mode = args.execution_mode
     if args.slippage_model:
@@ -234,6 +247,7 @@ def build_single_request(config: RuntimeConfig) -> BacktestRunRequest:
         commission_rate=config.commission_rate,
         min_commission=config.min_commission,
         slippage_rate=config.slippage_rate,
+        spread_rate=config.spread_rate,
         slippage_model=config.slippage_model,
         slippage_volatility_multiplier=config.slippage_volatility_multiplier,
         slippage_max_rate=config.slippage_max_rate,
@@ -260,6 +274,7 @@ def build_paper_request(config: RuntimeConfig) -> PaperTradingRunRequest:
         commission_rate=config.commission_rate,
         min_commission=config.min_commission,
         slippage_rate=config.slippage_rate,
+        spread_rate=config.spread_rate,
         slippage_model=config.slippage_model,
         slippage_volatility_multiplier=config.slippage_volatility_multiplier,
         slippage_max_rate=config.slippage_max_rate,
@@ -306,6 +321,7 @@ def build_portfolio_request(config: RuntimeConfig) -> PortfolioRunRequest:
         commission_rate=config.commission_rate,
         min_commission=config.min_commission,
         slippage_rate=config.slippage_rate,
+        spread_rate=config.spread_rate,
         slippage_model=config.slippage_model,
         slippage_volatility_multiplier=config.slippage_volatility_multiplier,
         slippage_max_rate=config.slippage_max_rate,
@@ -1075,6 +1091,45 @@ def run_cli() -> None:
         payload = _correlation_payload(config, correlation_response)
         run_slug = _build_run_slug(payload)
         persist_correlation_outputs(config, payload, correlation_response, run_slug)
+        return
+
+    if args.validation_protocol:
+        val_request = ValidationProtocolRequest(
+            symbol=config.symbol,
+            timeframe=config.timeframe,
+            start_date=config.start_date,
+            end_date=config.end_date,
+            initial_capital=config.initial_capital,
+            commission_rate=args.commission if args.commission is not None else 0.0004,
+            slippage_rate=args.slippage if args.slippage is not None else 0.0002,
+            spread_rate=config.spread_rate,
+            max_leverage=max(5.0, config.max_leverage),
+            warmup_bars=max(200, config.warmup_bars),
+            mc_simulations=int(args.validation_mc_sims),
+            mc_seed=int(args.validation_seed),
+            run_plateau=not bool(args.validation_skip_plateau),
+        )
+        val_use_case = RunValidationProtocolUseCase(market_data=market_data, strategy_factory=registry)
+        val_response = val_use_case.execute(val_request)
+
+        payload = {
+            "report_schema_version": "1.0.0",
+            "run": {
+                "mode": "validation",
+                "strategy": "microstructure_kelly_protocol",
+                "symbol": config.symbol,
+                "timeframe": config.timeframe,
+                "start": config.start_date.isoformat(),
+                "end": config.end_date.isoformat(),
+                "storage_dir": config.storage_dir,
+                "report": {"name": "validation_protocol", "params": {}},
+            },
+            **val_response.to_dict(),
+        }
+        if config.output.print_summary:
+            print(json.dumps(val_response.to_dict(), indent=2, default=_json_default))
+        run_slug = _build_run_slug(payload)
+        persist_summary_only(config, payload, run_slug)
         return
 
     single_use_case = RunBacktestUseCase(market_data=market_data, strategy_factory=registry)

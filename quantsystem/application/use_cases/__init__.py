@@ -22,6 +22,11 @@ from .run_correlation_analysis import (
 	CorrelationAnalysisResponse,
 	RunCorrelationAnalysisUseCase,
 )
+from .run_validation_protocol import (
+	RunValidationProtocolUseCase,
+	ValidationProtocolRequest,
+	ValidationProtocolResponse,
+)
 
 __all__ = [
 	"BacktestRunRequest",
@@ -44,4 +49,7 @@ __all__ = [
 	"CorrelationAnalysisRequest",
 	"CorrelationAnalysisResponse",
 	"RunCorrelationAnalysisUseCase",
+	"ValidationProtocolRequest",
+	"ValidationProtocolResponse",
+	"RunValidationProtocolUseCase",
 ]
