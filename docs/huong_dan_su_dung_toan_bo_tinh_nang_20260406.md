@@ -70,12 +70,23 @@ python main.py --config run.yaml --mode single --strategy trend_following --symb
 python main.py --config run.yaml --set-param atr_period=20 --set-param atr_stop_mult=2.5
 ```
 
-### 2.4. Chọn report và tham số report
+### 2.4. Chọn report, tham số report và chế độ báo cáo theo kỳ
 
 ```bash
 python main.py --config run.yaml --report strategy_run_standard
 python main.py --config run.yaml --set-report-param include_yearly=false
+
+# Chế độ báo cáo theo kỳ (mặc định: monthly -> Full Backtest Consolidated Summary ở cuối)
+python main.py --config run.yaml --report-period monthly
+python main.py --config run.yaml --report-period quarterly
+python main.py --config run.yaml --report-period quarterly --report-style detailed
+python main.py --config run.yaml --report-period full
 ```
+
+Quy ước hiển thị báo cáo theo kỳ:
+- `--report-period {monthly,quarterly,full}`: mặc định là `monthly` (`YYYY-MM`), hiển thị lần lượt từng tháng hoặc từng quý (`YYYY-Q1..Q4`) **trước**, sau đó **luôn chốt bằng khối `Full Backtest Consolidated Summary`** kèm đối soát tự động (`Reconciliation: PASS`). Chọn `full` để quay về chế độ gọn chỉ hiển thị tổng toàn thời gian.
+- `--report-style {table,detailed}`: mặc định là `table` (bảng gọn Mức 1); chọn `detailed` để in thêm chi tiết từng kỳ (`bars_count`, `is_partial`, `opened_trades`, `carried_open_trades`, `gross_profit`, `gross_loss`, `unrealized_pnl_delta`, `commission`).
+- Thứ tự ưu tiên cấu hình: **CLI flag > `reporting.params` > `reporting.period_mode` / `period_display_style` trong YAML > mặc định (`monthly` / `table`)**.
 
 ### 2.5. Chạy portfolio
 
@@ -199,6 +210,8 @@ Ví dụ một leg:
 
 - plugin_dirs
 - report
+- period_mode (`monthly` mặc định, `quarterly`, `full`)
+- period_display_style (`table` mặc định, `detailed`)
 - params
 
 Báo cáo tích hợp sẵn:
@@ -229,10 +242,12 @@ results/single__trend_following__1d__strategy_run_standard__20150101_20210101__b
 
 ## 5.2. Tệp quan trọng
 
-- `*_summary.json`: toàn bộ metadata + metrics + reports.
+- `*_summary.json`: toàn bộ metadata + metrics + reports (gồm `periodic_report` khi chạy `monthly`/`quarterly`, và thêm `leg_periods` Mức 2 cho `portfolio`).
 - `*_trades.csv`: chi tiết lệnh.
-- `*_equity.png`, `*_dashboard.png`, `*_trades_dashboard.png`: visualization.
-- `README.md`: bản investment memo tự động.
+- `*_periods_monthly.csv` / `*_periods_quarterly.csv`: bảng hiệu suất từng kỳ Mức 1 theo trình tự thời gian kèm dòng tổng kết `TOTAL` ở cuối (khi `period_mode != full` và bật `save_trades`).
+- `*_periods_monthly_legs.csv` / `*_periods_quarterly_legs.csv`: đóng góp PnL và chỉ số giao dịch từng leg theo kỳ (Mức 2, chỉ xuất cho chế độ `portfolio`, giữ Terminal và `README.md` luôn gọn Mức 1).
+- `*_equity.png`, `*_dashboard.png`, `*_trades_dashboard.png`: visualization (panel lợi nhuận trên `*_dashboard.<fmt>` tự động chuyển giữa **Monthly Returns (%)** và **Quarterly Returns (%)**, hiển thị đủ cả kỳ đầu tiên).
+- `README.md`: bản investment memo tự động (trình bày từng kỳ trước $\rightarrow$ `Full Backtest Consolidated Summary` ở cuối khi ở chế độ `monthly`/`quarterly`).
 
 ## 5.3. Trường JSON cần xem trước
 

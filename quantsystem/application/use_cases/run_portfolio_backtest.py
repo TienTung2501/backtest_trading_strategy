@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
+import numpy as np
 import pandas as pd
 
 from quantsystem.application.use_cases.run_backtest import (
@@ -71,6 +72,7 @@ class PortfolioRunResponse:
     result: BacktestResult
     metrics: Dict[str, Any]
     legs: List[PortfolioLegResult]
+    attribution_data: Dict[str, Any] = field(default_factory=dict)
 
 
 class RunPortfolioBacktestUseCase:
@@ -121,7 +123,7 @@ class RunPortfolioBacktestUseCase:
                 )
             )
 
-        portfolio_equity = _combine_equity_curves(
+        portfolio_equity, attribution_data = _combine_equity_curves_with_attribution(
             legs=leg_results,
             initial_capital=request.initial_capital,
             rebalance_frequency=request.rebalance_frequency,
@@ -161,6 +163,7 @@ class RunPortfolioBacktestUseCase:
             result=result,
             metrics=metrics,
             legs=leg_results,
+            attribution_data=attribution_data,
         )
 
 
@@ -178,6 +181,29 @@ def _combine_equity_curves(
     rebalance_frequency: str,
     rebalance_cost_bps: float,
 ) -> pd.Series:
+    portfolio_equity, _ = _combine_equity_curves_with_attribution(
+        legs=legs,
+        initial_capital=initial_capital,
+        rebalance_frequency=rebalance_frequency,
+        rebalance_cost_bps=rebalance_cost_bps,
+    )
+    return portfolio_equity
+
+
+def _empty_attribution_data() -> Dict[str, Any]:
+    return {
+        "leg_bar_pnl_contributions": pd.DataFrame(dtype=float),
+        "leg_bar_weights": pd.DataFrame(dtype=float),
+        "bar_rebalance_costs": pd.Series(dtype=float),
+    }
+
+
+def _combine_equity_curves_with_attribution(
+    legs: List[PortfolioLegResult],
+    initial_capital: float,
+    rebalance_frequency: str,
+    rebalance_cost_bps: float,
+) -> Tuple[pd.Series, Dict[str, Any]]:
     curves: List[tuple[str, pd.Series]] = []
     for leg in legs:
         curve = leg.response.result.equity_curve
@@ -186,7 +212,7 @@ def _combine_equity_curves(
         curves.append((leg.leg_id, curve.sort_index()))
 
     if not curves:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float), _empty_attribution_data()
 
     combined_index = curves[0][1].index
     for _, curve in curves[1:]:
@@ -204,42 +230,77 @@ def _combine_equity_curves(
 
     available_cols = [c for c in target_weights.index if c in returns.columns]
     if not available_cols:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float), _empty_attribution_data()
 
     target_weights = target_weights[available_cols]
     total_weight = float(target_weights.sum())
     if total_weight <= 0:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float), _empty_attribution_data()
     target_weights = target_weights / total_weight
-    weights = target_weights.copy()
+
+    target_vec = target_weights.to_numpy(dtype=float)
+    weights_vec = target_vec.copy()
+    returns_matrix = returns[available_cols].fillna(0.0).to_numpy(dtype=float)
+
+    n_bars = len(combined_index)
+    n_legs = len(available_cols)
+    out_vals = np.empty(n_bars, dtype=float)
+    contrib_arr = np.zeros((n_bars, n_legs), dtype=float)
+    weights_arr = np.zeros((n_bars, n_legs), dtype=float)
+    rebal_arr = np.zeros(n_bars, dtype=float)
 
     equity = float(initial_capital)
-    out = pd.Series(index=combined_index, dtype=float)
     last_period_key = None
     fee_rate = max(0.0, float(rebalance_cost_bps)) / 10_000.0
 
-    for ts in combined_index:
+    for idx, ts in enumerate(combined_index):
+        equity_before_rebal = equity
         period_key = _period_key(ts, rebalance_frequency)
         if last_period_key is None:
             last_period_key = period_key
         elif period_key != last_period_key:
-            turnover = float((weights - target_weights).abs().sum() * 0.5)
+            turnover = float(np.abs(weights_vec - target_vec).sum() * 0.5)
             if turnover > 0 and fee_rate > 0:
                 equity *= max(0.0, 1.0 - turnover * fee_rate)
-            weights = target_weights.copy()
+            weights_vec = target_vec.copy()
             last_period_key = period_key
 
-        row = returns.loc[ts, target_weights.index].fillna(0.0)
-        portfolio_return = float((weights * row).sum())
-        equity *= 1.0 + portfolio_return
-        out.loc[ts] = equity
+        equity_after_rebal = equity
+        rebal_arr[idx] = equity_before_rebal - equity_after_rebal
+        weights_arr[idx, :] = weights_vec
 
-        drifted = weights * (1.0 + row)
+        row_vec = returns_matrix[idx, :]
+        contrib_arr[idx, :] = equity_after_rebal * weights_vec * row_vec
+        portfolio_return = float(np.dot(weights_vec, row_vec))
+        equity = equity_after_rebal * (1.0 + portfolio_return)
+        out_vals[idx] = equity
+
+        drifted = weights_vec * (1.0 + row_vec)
         drifted_sum = float(drifted.sum())
         if drifted_sum > 0:
-            weights = drifted / drifted_sum
+            weights_vec = drifted / drifted_sum
 
-    return out
+    out = pd.Series(out_vals, index=combined_index, dtype=float)
+    attribution_data: Dict[str, Any] = {
+        "leg_bar_pnl_contributions": pd.DataFrame(
+            contrib_arr,
+            index=combined_index,
+            columns=available_cols,
+            dtype=float,
+        ),
+        "leg_bar_weights": pd.DataFrame(
+            weights_arr,
+            index=combined_index,
+            columns=available_cols,
+            dtype=float,
+        ),
+        "bar_rebalance_costs": pd.Series(
+            rebal_arr,
+            index=combined_index,
+            dtype=float,
+        ),
+    }
+    return out, attribution_data
 
 
 def _period_key(ts: pd.Timestamp, frequency: str) -> str:

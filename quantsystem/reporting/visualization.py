@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 
 from quantsystem.domain.entities import TradeRecord
-from quantsystem.domain.services import BacktestResult
+from quantsystem.domain.services import BacktestResult, normalize_period_mode
 from quantsystem.domain.services.performance_metrics import infer_periods_per_year
 
 
@@ -18,8 +18,11 @@ def save_backtest_visualizations(
     run_slug: str,
     chart_format: str = "png",
     dpi: int = 140,
+    period_mode: Optional[str] = "monthly",
 ) -> List[Path]:
     """Generate professional chart artifacts for one backtest run."""
+    normalized_period_mode = normalize_period_mode(period_mode, default="monthly")
+
     if result.equity_curve is None or len(result.equity_curve) == 0:
         return []
 
@@ -44,7 +47,13 @@ def save_backtest_visualizations(
         charts.append(equity_path)
 
     dashboard_path = out_dir / f"{run_slug}_dashboard.{fmt}"
-    if _save_performance_dashboard(result, metrics, dashboard_path, clean_dpi):
+    if _save_performance_dashboard(
+        result,
+        metrics,
+        dashboard_path,
+        clean_dpi,
+        period_mode=normalized_period_mode,
+    ):
         charts.append(dashboard_path)
 
     trade_path = out_dir / f"{run_slug}_trades_dashboard.{fmt}"
@@ -87,14 +96,20 @@ def _save_performance_dashboard(
     metrics: Dict[str, Any],
     file_path: Path,
     dpi: int,
+    period_mode: str = "monthly",
 ) -> bool:
     import matplotlib.pyplot as plt
 
     eq = result.equity_curve.sort_index()
-    returns = eq.pct_change().dropna()
     dd = result.drawdown_curve.sort_index() if result.drawdown_curve is not None else None
 
-    monthly = _monthly_returns(eq)
+    normalized_mode = normalize_period_mode(period_mode, default="monthly")
+    is_quarterly = normalized_mode == "quarterly"
+    periodic = _periodic_returns(
+        eq,
+        initial_capital=result.initial_capital,
+        period_mode=normalized_mode,
+    )
     rolling = _rolling_sharpe(result.timeframe, eq, window=63)
 
     fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(16, 10))
@@ -117,18 +132,20 @@ def _save_performance_dashboard(
     ax_dd.set_ylabel("%")
     _format_time_axis(ax_dd)
 
-    # Monthly returns
-    ax_month = axes[1, 0]
-    if len(monthly) > 0:
-        colors = ["#2ca02c" if v >= 0 else "#d62728" for v in monthly.values]
-        ax_month.bar(monthly.index, monthly.values * 100.0, width=18.0, color=colors, alpha=0.9)
-        ax_month.axhline(0.0, color="#444444", linewidth=1.0)
-        ax_month.set_ylabel("%")
-        _format_time_axis(ax_month)
+    # Periodic returns (Monthly / Quarterly)
+    ax_period = axes[1, 0]
+    if len(periodic) > 0:
+        positions = np.arange(len(periodic))
+        colors = ["#2ca02c" if v >= 0 else "#d62728" for v in periodic.values]
+        ax_period.bar(positions, periodic.values * 100.0, width=0.72, color=colors, alpha=0.9)
+        ax_period.axhline(0.0, color="#444444", linewidth=1.0)
+        ax_period.set_ylabel("%")
+        _format_period_axis(ax_period, [str(label) for label in periodic.index])
     else:
-        ax_month.text(0.5, 0.5, "No monthly returns", ha="center", va="center")
-    ax_month.set_title("Monthly Returns (%)")
-    ax_month.grid(True, axis="y", alpha=0.25)
+        empty_msg = "No quarterly returns" if is_quarterly else "No monthly returns"
+        ax_period.text(0.5, 0.5, empty_msg, ha="center", va="center")
+    ax_period.set_title("Quarterly Returns (%)" if is_quarterly else "Monthly Returns (%)")
+    ax_period.grid(True, axis="y", alpha=0.25)
 
     # Rolling Sharpe + metrics summary text
     ax_roll = axes[1, 1]
@@ -142,13 +159,13 @@ def _save_performance_dashboard(
     ax_roll.grid(True, alpha=0.25)
 
     summary_text = (
-        f"Return: {float(metrics.get('total_return', 0.0)) * 100.0:.2f}%\n"
-        f"Max DD: {float(metrics.get('max_drawdown', 0.0)) * 100.0:.2f}%\n"
-        f"Sharpe: {float(metrics.get('sharpe_ratio', 0.0)):.2f}\n"
-        f"Sortino: {float(metrics.get('sortino_ratio', 0.0)):.2f}\n"
-        f"Calmar: {float(metrics.get('calmar_ratio', 0.0)):.2f}\n"
-        f"Trades: {int(metrics.get('total_trades', 0))}\n"
-        f"Win rate: {float(metrics.get('win_rate', 0.0)) * 100.0:.1f}%"
+        f"Return: {_safe_float(metrics.get('total_return'), 0.0) * 100.0:.2f}%\n"
+        f"Max DD: {_safe_float(metrics.get('max_drawdown'), 0.0) * 100.0:.2f}%\n"
+        f"Sharpe: {_safe_float(metrics.get('sharpe_ratio'), 0.0):.2f}\n"
+        f"Sortino: {_safe_float(metrics.get('sortino_ratio'), 0.0):.2f}\n"
+        f"Calmar: {_safe_float(metrics.get('calmar_ratio'), 0.0):.2f}\n"
+        f"Trades: {_safe_int(metrics.get('total_trades'), 0)}\n"
+        f"Win rate: {_safe_float(metrics.get('win_rate'), 0.0) * 100.0:.1f}%"
     )
 
     ax_roll.text(
@@ -235,11 +252,74 @@ def _save_trades_dashboard(result: BacktestResult, file_path: Path, dpi: int) ->
     return True
 
 
-def _monthly_returns(equity_curve: pd.Series) -> pd.Series:
-    if equity_curve is None or len(equity_curve) < 2:
+def _periodic_returns(
+    equity_curve: pd.Series,
+    initial_capital: float = 0.0,
+    period_mode: str = "monthly",
+) -> pd.Series:
+    """Compute carry-over periodic returns (monthly/quarterly) without dropping the first period."""
+    if equity_curve is None or len(equity_curve) == 0:
         return pd.Series(dtype=float)
-    eq = equity_curve.sort_index()
-    return eq.resample("ME").last().pct_change().dropna()
+
+    clean_eq = equity_curve.dropna()
+    if len(clean_eq) == 0:
+        return pd.Series(dtype=float)
+
+    idx_utc = pd.to_datetime(clean_eq.index, utc=True)
+    valid_mask = ~pd.isna(idx_utc)
+    if not bool(np.any(valid_mask)):
+        return pd.Series(dtype=float)
+
+    eq = pd.Series(
+        clean_eq.astype(float).to_numpy()[valid_mask],
+        index=idx_utc[valid_mask],
+    ).sort_index(kind="mergesort")
+    idx_utc = eq.index
+
+    norm_mode = normalize_period_mode(period_mode, default="monthly")
+    is_quarterly = norm_mode == "quarterly"
+    period_index = idx_utc.tz_localize(None).to_period("Q" if is_quarterly else "M")
+
+    labels: List[str] = []
+    values: List[float] = []
+    prev_end_eq: Optional[float] = None
+    init_cap = _safe_float(initial_capital, default=0.0)
+
+    for period_obj, group in eq.groupby(period_index, sort=True):
+        if len(group) == 0:
+            continue
+
+        end_eq = float(group.iloc[-1])
+        if prev_end_eq is None:
+            start_eq = init_cap if init_cap > 0.0 else float(group.iloc[0])
+        else:
+            start_eq = prev_end_eq
+
+        if np.isfinite(start_eq) and np.isfinite(end_eq) and start_eq > 0.0:
+            ret = (end_eq - start_eq) / start_eq
+        else:
+            ret = 0.0
+
+        label = (
+            f"{period_obj.year}-Q{period_obj.quarter}"
+            if is_quarterly
+            else f"{period_obj.year:04d}-{period_obj.month:02d}"
+        )
+        labels.append(label)
+        values.append(float(ret))
+        prev_end_eq = end_eq
+
+    if not labels:
+        return pd.Series(dtype=float)
+    return pd.Series(values, index=labels, dtype=float)
+
+
+def _monthly_returns(equity_curve: pd.Series, initial_capital: float = 0.0) -> pd.Series:
+    return _periodic_returns(
+        equity_curve=equity_curve,
+        initial_capital=initial_capital,
+        period_mode="monthly",
+    )
 
 
 def _rolling_sharpe(timeframe: str, equity_curve: pd.Series, window: int = 63) -> pd.Series:
@@ -305,3 +385,50 @@ def _format_time_axis(ax) -> None:
     ax.xaxis.set_major_locator(locator)
     ax.xaxis.set_major_formatter(formatter)
     ax.tick_params(axis="x", labelrotation=0)
+
+
+def _format_period_axis(ax, labels: List[str], max_ticks: int = 8) -> None:
+    """Keep discrete period labels (YYYY-MM / YYYY-Q1..Q4) clean and non-overlapping."""
+    n = len(labels)
+    if n == 0:
+        return
+
+    if n <= max_ticks:
+        tick_positions = list(range(n))
+    else:
+        step = max(1, int(np.ceil(n / max_ticks)))
+        tick_positions = list(range(0, n, step))
+        if tick_positions[-1] != n - 1 and (n - 1 - tick_positions[-1]) >= max(1, step // 2):
+            tick_positions.append(n - 1)
+
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(
+        [labels[i] for i in tick_positions],
+        rotation=30 if n > 4 else 0,
+        ha="right" if n > 4 else "center",
+        fontsize=9,
+    )
+
+
+def _safe_float(value: Any, default: float = 0.0) -> float:
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not np.isfinite(out):
+        return default
+    return out
+
+
+def _safe_int(value: Any, default: int = 0) -> int:
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not np.isfinite(out):
+        return default
+    return int(out)

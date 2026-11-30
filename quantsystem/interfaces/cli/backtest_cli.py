@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,9 +30,17 @@ from quantsystem.application.use_cases import (
     ValidationProtocolRequest,
 )
 from quantsystem.config import RuntimeConfig, load_runtime_config
+from quantsystem.domain.services.reporting import normalize_period_mode
 from quantsystem.infrastructure.execution import DryRunLiveExecutionAdapter, PaperExecutionAdapter
 from quantsystem.infrastructure.market_data import HistoricalDataFeed, YFinanceFetcher
 from quantsystem.infrastructure.strategy import StrategyRegistryAdapter
+from quantsystem.interfaces.cli.report_formatter import (
+    build_periodic_readme,
+    format_periodic_console_report,
+    leg_periodic_rows_to_dataframe,
+    normalize_period_display_style,
+    periodic_rows_to_dataframe,
+)
 from quantsystem.reporting import ReportContext, ReportRegistry, run_report
 from quantsystem.reporting.visualization import save_backtest_visualizations
 
@@ -49,6 +58,16 @@ def parse_args() -> argparse.Namespace:
         help="Add report plugin directory (can be used multiple times)",
     )
     parser.add_argument("--report", help="Override report name")
+    parser.add_argument(
+        "--report-period",
+        metavar="{monthly,quarterly,full}",
+        help="Override report period mode: monthly (default), quarterly, or full (aliases: month/m, quarter/q, all/none)",
+    )
+    parser.add_argument(
+        "--report-style",
+        choices=["table", "detailed"],
+        help="Override periodic console display style: table (default) or detailed",
+    )
     parser.add_argument(
         "--set-report-param",
         action="append",
@@ -222,6 +241,28 @@ def apply_overrides(config: RuntimeConfig, args: argparse.Namespace) -> RuntimeC
             raise ValueError(f"Invalid --set-report-param value '{raw}'. Expected key=value")
         key, value = raw.split("=", 1)
         config.report.params[key.strip()] = _coerce_scalar(value.strip())
+
+    raw_cli_period = getattr(args, "report_period", None)
+    if raw_cli_period is not None:
+        resolved_period_mode = normalize_period_mode(raw_cli_period)
+        config.report.period_mode = resolved_period_mode
+        config.report.params["period_mode"] = resolved_period_mode
+    else:
+        resolved_period_mode = _resolve_report_period_mode(config)
+        config.report.period_mode = resolved_period_mode
+        if "period_mode" in config.report.params:
+            config.report.params["period_mode"] = resolved_period_mode
+
+    raw_cli_style = getattr(args, "report_style", None)
+    if raw_cli_style is not None:
+        resolved_style = normalize_period_display_style(raw_cli_style)
+        config.report.period_display_style = resolved_style
+        config.report.params["period_display_style"] = resolved_style
+    else:
+        resolved_style = _resolve_report_display_style(config)
+        config.report.period_display_style = resolved_style
+        if "period_display_style" in config.report.params:
+            config.report.params["period_display_style"] = resolved_style
 
     for raw in args.set_param:
         if "=" not in raw:
@@ -444,9 +485,11 @@ def build_reports(
         },
         extras=dict(extras or {}),
     )
+    report_params = dict(config.report.params)
+    report_params["period_mode"] = _resolve_report_period_mode(config)
     return run_report(
         name=config.report.name,
-        params=config.report.params,
+        params=report_params,
         context=context,
     )
 
@@ -454,6 +497,18 @@ def build_reports(
 def persist_outputs(config: RuntimeConfig, payload: Dict[str, Any], result) -> None:
     run_slug = _build_run_slug(payload)
     out_dir = _resolve_run_output_dir(config, payload, run_slug)
+
+    reports = payload.get("reports") if isinstance(payload.get("reports"), dict) else {}
+    periodic_report = (
+        reports.get("periodic_report")
+        if isinstance(reports.get("periodic_report"), dict)
+        else None
+    )
+    period_mode = (
+        normalize_period_mode(periodic_report.get("mode"), default=_resolve_report_period_mode(config))
+        if periodic_report is not None and periodic_report.get("mode") is not None
+        else _resolve_report_period_mode(config)
+    )
 
     chart_paths: List[Path] = []
     if config.output.save_charts:
@@ -464,21 +519,54 @@ def persist_outputs(config: RuntimeConfig, payload: Dict[str, Any], result) -> N
             run_slug=run_slug,
             chart_format=config.output.chart_format,
             dpi=config.output.chart_dpi,
+            period_mode=period_mode,
         )
 
     if chart_paths:
         payload.setdefault("artifacts", {})["charts"] = [str(path) for path in chart_paths]
 
-    if config.output.save_summary_json:
-        summary_path = out_dir / f"{run_slug}_summary.json"
-        with summary_path.open("w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2, default=_json_default)
-        print(f"Saved summary: {summary_path}")
+    trades_path: Path | None = None
+    periodic_csv_path: Path | None = None
+    periodic_legs_csv_path: Path | None = None
+    save_periodic_csv = bool(config.report.params.get("save_periodic_csv", True))
 
     if config.output.save_trades_csv:
         trades_path = out_dir / f"{run_slug}_trades.csv"
         result.save_trades_csv(str(trades_path))
+
+        if (
+            save_periodic_csv
+            and periodic_report is not None
+            and str(periodic_report.get("mode", "")).strip().lower() in {"monthly", "quarterly"}
+        ):
+            p_mode = str(periodic_report["mode"]).strip().lower()
+            periodic_df = periodic_rows_to_dataframe(periodic_report)
+            periodic_csv_path = out_dir / f"{run_slug}_periods_{p_mode}.csv"
+            periodic_df.to_csv(periodic_csv_path, index=False)
+            payload.setdefault("artifacts", {})["periodic_csv"] = str(periodic_csv_path)
+
+            leg_periods = periodic_report.get("leg_periods")
+            if isinstance(leg_periods, list) and leg_periods:
+                leg_periodic_df = leg_periodic_rows_to_dataframe(periodic_report)
+                periodic_legs_csv_path = out_dir / f"{run_slug}_periods_{p_mode}_legs.csv"
+                leg_periodic_df.to_csv(periodic_legs_csv_path, index=False)
+                payload.setdefault("artifacts", {})["periodic_legs_csv"] = str(periodic_legs_csv_path)
+
+    if config.output.save_summary_json:
+        summary_path = out_dir / f"{run_slug}_summary.json"
+        sanitized_payload = _sanitize_for_json(payload)
+        with summary_path.open("w", encoding="utf-8") as f:
+            json.dump(sanitized_payload, f, indent=2, default=_json_default, allow_nan=False)
+        print(f"Saved summary: {summary_path}")
+
+    if trades_path is not None:
         print(f"Saved trades : {trades_path}")
+
+    if periodic_csv_path is not None:
+        print(f"Saved periods: {periodic_csv_path}")
+
+    if periodic_legs_csv_path is not None:
+        print(f"Saved legs   : {periodic_legs_csv_path}")
 
     if config.output.write_run_readme:
         readme_path = out_dir / "README.md"
@@ -493,8 +581,9 @@ def persist_summary_only(config: RuntimeConfig, payload: Dict[str, Any], run_slu
     out_dir = _resolve_run_output_dir(config, payload, run_slug)
     if config.output.save_summary_json:
         summary_path = out_dir / f"{run_slug}_summary.json"
+        sanitized_payload = _sanitize_for_json(payload)
         with summary_path.open("w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2, default=_json_default)
+            json.dump(sanitized_payload, f, indent=2, default=_json_default, allow_nan=False)
         print(f"Saved summary: {summary_path}")
 
 
@@ -526,8 +615,9 @@ def persist_correlation_outputs(
 
     if config.output.save_summary_json:
         summary_path = out_dir / f"{run_slug}_correlation_summary.json"
+        sanitized_payload = _sanitize_for_json(payload)
         with summary_path.open("w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2, default=_json_default)
+            json.dump(sanitized_payload, f, indent=2, default=_json_default, allow_nan=False)
         print(f"Saved summary: {summary_path}")
 
     for label, path in artifacts.items():
@@ -570,7 +660,7 @@ def _correlation_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
 
 
 def _single_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
-    return {
+    payload: Dict[str, Any] = {
         "report_schema_version": "1.0.0",
         "run": {
             "mode": "single",
@@ -596,6 +686,10 @@ def _single_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
         "reports": build_reports(config, "single", response.result, response.metrics),
         "trades": [trade.to_dict() for trade in response.result.trades],
     }
+    diagnostics = getattr(response.result, "strategy_diagnostics", None)
+    if isinstance(diagnostics, dict) and diagnostics:
+        payload["strategy_diagnostics"] = diagnostics
+    return payload
 
 
 def _portfolio_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
@@ -657,6 +751,8 @@ def _portfolio_payload(config: RuntimeConfig, response) -> Dict[str, Any]:
             response.metrics,
             extras={
                 "portfolio_legs": legs,
+                "portfolio_leg_results": response.legs,
+                "portfolio_attribution_data": getattr(response, "attribution_data", None),
                 "rebalance_frequency": config.portfolio_rebalance_frequency,
                 "rebalance_cost_bps": config.portfolio_rebalance_cost_bps,
             },
@@ -811,10 +907,18 @@ def _slug_token(value: Any) -> str:
 
 
 def _build_backtest_readme(payload: Dict[str, Any]) -> str:
+    reports = payload.get("reports", {}) if isinstance(payload, dict) else {}
+    periodic_report = (
+        reports.get("periodic_report")
+        if isinstance(reports, dict) and isinstance(reports.get("periodic_report"), dict)
+        else None
+    )
+    if periodic_report is not None and str(periodic_report.get("mode", "")).strip().lower() in {"monthly", "quarterly"}:
+        return build_periodic_readme(payload)
+
     run = payload.get("run", {}) if isinstance(payload, dict) else {}
     summary = payload.get("summary", {}) if isinstance(payload, dict) else {}
     metrics = payload.get("metrics", {}) if isinstance(payload, dict) else {}
-    reports = payload.get("reports", {}) if isinstance(payload, dict) else {}
 
     monthly = reports.get("monthly") if isinstance(reports, dict) and isinstance(reports.get("monthly"), list) else []
     yearly = reports.get("yearly") if isinstance(reports, dict) and isinstance(reports.get("yearly"), list) else []
@@ -992,8 +1096,45 @@ def _json_default(value: Any) -> Any:
     if isinstance(value, datetime):
         return value.isoformat()
     if hasattr(value, "item"):
-        return value.item()
+        scalar = value.item()
+        if isinstance(scalar, float) and not math.isfinite(scalar):
+            return None
+        return scalar
     return str(value)
+
+
+def _sanitize_for_json(value: Any) -> Any:
+    """Recursively convert non-finite floats (NaN/Inf) to None for strict JSON output."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if hasattr(value, "item"):
+        try:
+            return _sanitize_for_json(value.item())
+        except Exception:
+            return str(value)
+    if isinstance(value, dict):
+        return {str(k): _sanitize_for_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_for_json(item) for item in value]
+    return value
+
+
+def _resolve_report_period_mode(config: RuntimeConfig) -> str:
+    raw = config.report.params.get("period_mode")
+    if raw is None:
+        raw = getattr(config.report, "period_mode", "monthly")
+    return normalize_period_mode(raw, default="monthly")
+
+
+def _resolve_report_display_style(config: RuntimeConfig) -> str:
+    raw = config.report.params.get("period_display_style")
+    if raw is None:
+        raw = getattr(config.report, "period_display_style", "table")
+    return normalize_period_display_style(raw, default="table")
 
 
 def _parse_symbol_list(value: str) -> List[str]:
@@ -1018,8 +1159,12 @@ def _coerce_scalar(value: str) -> Any:
 
 
 def _serialize_report(config: RuntimeConfig) -> Dict[str, Any]:
+    period_mode = _resolve_report_period_mode(config)
+    period_display_style = _resolve_report_display_style(config)
     return {
         "name": config.report.name,
+        "period_mode": period_mode,
+        "period_display_style": period_display_style,
         "params": dict(config.report.params),
     }
 
@@ -1142,11 +1287,10 @@ def run_cli() -> None:
         portfolio_request = build_portfolio_request(config)
         portfolio_response = portfolio_use_case.execute(portfolio_request)
 
-        if config.output.print_summary:
-            print(json.dumps(portfolio_response.result.summary(), indent=2, default=_json_default))
-
         payload = _portfolio_payload(config, portfolio_response)
         persist_outputs(config, payload, portfolio_response.result)
+        if config.output.print_summary:
+            print(format_periodic_console_report(payload, style=_resolve_report_display_style(config)))
         return
 
     if config.mode == "paper":
@@ -1161,11 +1305,10 @@ def run_cli() -> None:
         paper_request = build_paper_request(config)
         paper_response = paper_use_case.execute(paper_request)
 
-        if config.output.print_summary:
-            print(json.dumps(paper_response.backtest.result.summary(), indent=2, default=_json_default))
-
         payload = _paper_payload(config, paper_response)
         persist_outputs(config, payload, paper_response.backtest.result)
+        if config.output.print_summary:
+            print(format_periodic_console_report(payload, style=_resolve_report_display_style(config)))
         return
 
     if config.mode == "live":
@@ -1200,8 +1343,7 @@ def run_cli() -> None:
     single_request = build_single_request(config)
     single_response = single_use_case.execute(single_request)
 
-    if config.output.print_summary:
-        print(json.dumps(single_response.result.summary(), indent=2, default=_json_default))
-
     payload = _single_payload(config, single_response)
     persist_outputs(config, payload, single_response.result)
+    if config.output.print_summary:
+        print(format_periodic_console_report(payload, style=_resolve_report_display_style(config)))

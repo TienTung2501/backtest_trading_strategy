@@ -7,6 +7,8 @@ from typing import Any, Dict, List
 
 import yaml
 
+from quantsystem.domain.services.reporting import normalize_period_mode
+
 
 @dataclass
 class OutputSettings:
@@ -47,6 +49,8 @@ class PortfolioLegConfig:
 class ReportConfig:
     name: str = "strategy_run_standard"
     params: Dict[str, Any] = field(default_factory=dict)
+    period_mode: str = "monthly"
+    period_display_style: str = "table"
 
 
 @dataclass
@@ -274,4 +278,38 @@ def _parse_report_config(reporting_cfg: Dict[str, Any]) -> ReportConfig:
     if not report_name:
         report_name = "strategy_run_standard"
 
-    return ReportConfig(name=report_name, params=report_params)
+    raw_period_mode = report_params.get("period_mode")
+    if raw_period_mode is None:
+        raw_period_mode = reporting_cfg.get("period_mode")
+    period_mode = normalize_period_mode(raw_period_mode, default="monthly")
+    if "period_mode" in report_params:
+        report_params["period_mode"] = period_mode
+
+    raw_display_style = report_params.get("period_display_style")
+    if raw_display_style is None:
+        raw_display_style = reporting_cfg.get("period_display_style", "table")
+    period_display_style = _normalize_period_display_style(raw_display_style)
+    if "period_display_style" in report_params:
+        report_params["period_display_style"] = period_display_style
+
+    return ReportConfig(
+        name=report_name,
+        params=report_params,
+        period_mode=period_mode,
+        period_display_style=period_display_style,
+    )
+
+
+def _normalize_period_display_style(value: Any) -> str:
+    if value is None:
+        return "table"
+    if not isinstance(value, str):
+        raise ValueError(
+            f"Unsupported period_display_style: {value!r}. Expected 'table' or 'detailed'."
+        )
+    cleaned = value.strip().lower()
+    if cleaned not in {"table", "detailed"}:
+        raise ValueError(
+            f"Unsupported period_display_style: {value!r}. Expected 'table' or 'detailed'."
+        )
+    return cleaned

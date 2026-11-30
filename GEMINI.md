@@ -91,3 +91,19 @@ python main.py --data-prune-derived-from-1m
 4. **`quantsystem/strategy/legacy/` và `quantsystem/config/config.yaml`**: Thành phần legacy; tránh sửa đổi trừ khi có yêu cầu bảo trì hoặc migrate tường minh.
 5. **Cấu hình nghiên cứu (`run.yaml`, `run_portfolio_trendfollowing_research.yaml`)**: Không tự ý ghi đè tham số nghiên cứu của người dùng khi không được yêu cầu.
 6. **File lưu trữ/đầu ra lớn (`results/`, `all_code.txt`, `all_code_final_v3.txt`, `compositecode.md`)**: Không đưa vào ngữ cảnh xử lý hay chỉnh sửa trực tiếp.
+
+## 6. Quy Trình Triển Khai Theo Stage (2 Chế Độ Song Song)
+
+Với mọi tác vụ trung bình hoặc lớn (chạm ≥ 2 tầng kiến trúc, thêm feature/chiến lược mới, refactor lớn, hoặc gồm đủ Plan + Code + Test + Tài liệu), dự án hỗ trợ **2 chế độ thực thi song song** dùng chung hạ tầng trạng thái tại `docs/plans/<task-slug>/` (`00_plan.md`, `progress.md`, `handoff_stage_XX.md`):
+
+- **Chế độ 1 — Multi-Session thủ công (Mặc định — `staged-task-execution`)**:
+  - Mỗi phiên chat chỉ thực hiện **ĐÚNG 1 Stage** rồi **DỪNG LẠI** và cung cấp sẵn prompt ngắn để người dùng mở phiên mới cho Stage tiếp theo (không tự ý gộp Plan + Code + Test + Docs trong cùng 1 phiên, trừ khi người dùng yêu cầu tường minh).
+  - Đọc skill `staged-task-execution` (`.agents/skills/staged-task-execution/SKILL.md`) trước khi bắt đầu hoặc tiếp tục bất kỳ Stage nào.
+- **Chế độ 2 — Agent Chủ điều phối Subagent (`plan-orchestrator`, kích hoạt theo yêu cầu người dùng)**:
+  - Người dùng làm việc trong **1 phiên duy nhất** với **Agent Chủ mỏng (Thin Orchestrator)**; Agent Chủ không tự đọc/sửa code nặng mà giao từng Stage cho 1 Subagent độc lập ngữ cảnh, ép báo cáo nén ≤ 20 dòng và ghi chi tiết vào `handoff_stage_XX.md`.
+  - Đọc skill `plan-orchestrator` (`.agents/skills/plan-orchestrator/SKILL.md`) khi người dùng yêu cầu chạy Plan bằng Agent Chủ / Subagent.
+- **Tách rạch ròi vai trò các Stage (áp dụng cho cả 2 chế độ)**:
+  1. `Stage 0 (Plan)`: Khảo sát mã nguồn, lập kế hoạch chi tiết & chia nhỏ Stage (chỉ đọc, chưa sửa code).
+  2. `Stage 1..N (Code)`: Triển khai từng lát cắt code nhỏ, liền mạch theo tầng (ví dụ: Domain/Config riêng, Strategy/UseCase/CLI riêng).
+  3. `Stage T (Test & Verify)`: Viết unit test nghiệm thu, chạy full test suite và chạy thử thực nghiệm.
+  4. `Stage D (Docs & Review)`: Review kiến trúc/bug và cập nhật tài liệu kỹ thuật/hướng dẫn.

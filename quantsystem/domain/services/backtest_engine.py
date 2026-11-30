@@ -169,6 +169,7 @@ class BacktestEngine:
                 signal_price=last_close,
                 bar_range_pct=last_range,
             )
+            self._sync_terminal_equity_record(last_close)
 
         return self._build_result(strategy, data, start_idx=start_idx)
 
@@ -719,6 +720,7 @@ class BacktestEngine:
             entry_signal_price=signal_price,
             entry_reference_price=reference_price,
             execution_mode=self.config.execution_mode,
+            metadata=dict(meta),
         )
         self.trades.append(trade)
         self._open_trades[position_id] = trade
@@ -891,6 +893,30 @@ class BacktestEngine:
             }
         )
 
+    def _sync_terminal_equity_record(self, mark_price: float) -> None:
+        """Synchronize the final equity ledger entry after end-of-backtest liquidation."""
+        eq = self._current_equity(mark_price)
+        self.equity = eq
+
+        if not self.equity_history:
+            self._hwm = max(self._hwm, eq)
+            return
+
+        prior_hwm = (
+            float(self.equity_history[-2]["high_water_mark"])
+            if len(self.equity_history) >= 2
+            else float(self.config.initial_capital)
+        )
+        self._hwm = max(prior_hwm, eq)
+        dd = (eq - self._hwm) / self._hwm if self._hwm > 0.0 else 0.0
+
+        last_entry = self.equity_history[-1]
+        last_entry["equity"] = eq
+        last_entry["capital"] = self.capital
+        last_entry["drawdown"] = dd
+        last_entry["high_water_mark"] = self._hwm
+        last_entry["open_positions"] = len(self.positions)
+
     def _build_result(self, strategy: Any, data: pd.DataFrame, start_idx: int = 0) -> BacktestResult:
         eq_df = pd.DataFrame(self.equity_history)
         equity_curve = drawdown_curve = None
@@ -898,6 +924,13 @@ class BacktestEngine:
             eq_df.set_index("time", inplace=True)
             equity_curve = eq_df["equity"]
             drawdown_curve = eq_df["drawdown"]
+
+        strategy_diagnostics: Dict[str, Any] = {}
+        get_diagnostics = getattr(strategy, "get_diagnostics", None)
+        if callable(get_diagnostics):
+            raw_diagnostics = get_diagnostics()
+            if isinstance(raw_diagnostics, dict):
+                strategy_diagnostics = dict(raw_diagnostics)
 
         start = data.index[start_idx] if self.config.trade_start_date is not None else data.index[0]
         end = data.index[-1]
@@ -912,6 +945,7 @@ class BacktestEngine:
             trades=self.trades,
             equity_curve=equity_curve,
             drawdown_curve=drawdown_curve,
+            strategy_diagnostics=strategy_diagnostics,
         )
 
 

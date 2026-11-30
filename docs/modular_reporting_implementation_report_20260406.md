@@ -123,3 +123,13 @@ Cấu hình đầu ra liên quan:
 - `output.save_charts`
 - `output.chart_format`
 - `output.chart_dpi`
+
+## 9. Cập nhật Periodic Backtest Reporting (2026-11-30)
+
+Hệ thống reporting 1 tầng tiếp tục được nâng cấp hỗ trợ đầy đủ **báo cáo theo kỳ (Monthly / Quarterly) & tổng hợp cuối kỳ** theo đặc tả `docs/specs/periodic_backtest_reporting_spec.md` (giữ nguyên 100% tương thích ngược):
+
+- **Domain Periodic Engine (`quantsystem/domain/services/reporting.py`)**: bổ sung `normalize_period_mode()`, `build_periodic_breakdown()` (hỗ trợ `M`/`Q`/`Y`, carry-over `start_equity`, MTM drawdown neo đầu kỳ, cross-boundary trades, JSON-safe `profit_factor`/`sharpe_ratio`, và 5 bất biến đối soát tự động) cùng `build_portfolio_leg_periodic_breakdown()`.
+- **Đồng bộ sổ cái cuối kỳ (`quantsystem/domain/services/backtest_engine.py`)**: bổ sung `_sync_terminal_equity_record()` sau tất toán `end_of_backtest` để `equity_curve.iloc[-1]` và `drawdown_curve.iloc[-1]` khớp tuyệt đối `final_capital`.
+- **Report Plugins & Portfolio 2 tầng**: cả `strategy_run_standard` và `portfolio_institutional_standard` xuất thêm section `periodic_report` (mặc định `period_mode="monthly"`, hỗ trợ `quarterly` và `full`); riêng `portfolio` bổ sung Mức 2 `leg_periods` (`exact_drifted_weight` từ `RunPortfolioBacktestUseCase.attribution_data`, kèm fallback an toàn `target_weight_estimate` / `unavailable`).
+- **Dashboard Visualization (`quantsystem/reporting/visualization.py`)**: panel lợi nhuận của `*_dashboard.<fmt>` tự chuyển giữa **Monthly Returns (%)** và **Quarterly Returns (%)** và khắc phục lỗi mất kỳ đầu tiên.
+- **CLI Formatter (`quantsystem/interfaces/cli/report_formatter.py` & `backtest_cli.py`)**: tách riêng formatter cho Terminal (`--report-period`, `--report-style table|detailed`), `README.md` (từng kỳ $\rightarrow$ `Full Backtest Consolidated Summary` ở cuối) và CSV theo kỳ (`*_periods_<mode>.csv` có dòng `TOTAL`, cùng `*_periods_<mode>_legs.csv` cho portfolio).

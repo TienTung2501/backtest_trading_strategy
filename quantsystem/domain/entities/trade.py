@@ -1,6 +1,6 @@
 """Trade record model - domain source of truth."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Optional
 
@@ -45,6 +45,7 @@ class TradeRecord:
 
     commission: float = 0.0
     bars_held: int = 0
+    metadata: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def is_closed(self) -> bool:
@@ -55,7 +56,7 @@ class TradeRecord:
         return self.pnl > 0
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "trade_id": self.trade_id,
             "symbol": self.symbol,
             "direction": self.direction,
@@ -80,3 +81,6 @@ class TradeRecord:
             "commission": self.commission,
             "bars_held": self.bars_held,
         }
+        if self.metadata:
+            payload["metadata"] = dict(self.metadata)
+        return payload

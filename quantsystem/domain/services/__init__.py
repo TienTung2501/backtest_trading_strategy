@@ -11,7 +11,14 @@ from .correlation_analysis import (
 )
 from .performance_metrics import compute_metrics
 from .monte_carlo import monte_carlo_r_bootstrap, monte_carlo_simulation
-from .reporting import build_periodic_summary, build_symbol_summary, build_trade_details
+from .reporting import (
+	build_periodic_breakdown,
+	build_periodic_summary,
+	build_portfolio_leg_periodic_breakdown,
+	build_symbol_summary,
+	build_trade_details,
+	normalize_period_mode,
+)
 from .risk_engine import RiskEngineConfig, RiskMode, ThreeLayerRiskEngine
 
 __all__ = [
@@ -32,5 +39,8 @@ __all__ = [
 	"build_trade_details",
 	"build_symbol_summary",
 	"build_periodic_summary",
+	"build_periodic_breakdown",
+	"build_portfolio_leg_periodic_breakdown",
+	"normalize_period_mode",
 	"summarize_series",
 ]

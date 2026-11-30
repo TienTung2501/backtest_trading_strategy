@@ -3,7 +3,15 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from quantsystem.domain.entities import TradeRecord
-from quantsystem.domain.services import build_periodic_summary, build_symbol_summary, build_trade_details
+from quantsystem.domain.services import (
+    BacktestResult,
+    build_periodic_breakdown,
+    build_periodic_summary,
+    build_portfolio_leg_periodic_breakdown,
+    build_symbol_summary,
+    build_trade_details,
+    normalize_period_mode,
+)
 
 
 def build_strategy_overview(
@@ -110,6 +118,8 @@ def build_standard_sections(
     include_yearly: bool,
     monthly_frequency: str,
     yearly_frequency: str,
+    include_quarterly: bool = False,
+    quarterly_frequency: str = "Q",
 ) -> Dict[str, Any]:
     sections: Dict[str, Any] = {
         "trade_details": build_trade_details(trades),
@@ -124,6 +134,14 @@ def build_standard_sections(
             frequency=monthly_frequency,
         )
 
+    if include_quarterly:
+        sections["quarterly"] = build_periodic_summary(
+            trades=trades,
+            equity_curve=equity_curve,
+            initial_capital=initial_capital,
+            frequency=quarterly_frequency,
+        )
+
     if include_yearly:
         sections["yearly"] = build_periodic_summary(
             trades=trades,
@@ -133,6 +151,83 @@ def build_standard_sections(
         )
 
     return sections
+
+
+def build_periodic_report_section(
+    result: BacktestResult,
+    metrics: Dict[str, Any],
+    period_mode: Optional[str] = "monthly",
+    min_bars_for_sharpe: int = 5,
+    extras: Optional[Dict[str, Any]] = None,
+    include_portfolio_legs: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Build standardized periodic breakdown section (Monthly / Quarterly -> Full Summary)."""
+    normalized_mode = normalize_period_mode(period_mode, default="monthly")
+    if normalized_mode == "full":
+        return None
+
+    frequency = "M" if normalized_mode == "monthly" else "Q"
+
+    try:
+        clean_min_bars = int(min_bars_for_sharpe)
+    except (TypeError, ValueError):
+        clean_min_bars = 5
+    if clean_min_bars < 1:
+        clean_min_bars = 1
+
+    extras_dict = extras if isinstance(extras, dict) else {}
+    has_portfolio_extras = any(
+        key in extras_dict
+        for key in ("portfolio_leg_results", "portfolio_attribution_data", "portfolio_legs")
+    )
+    is_portfolio = bool(include_portfolio_legs or has_portfolio_extras)
+
+    raw_attribution = extras_dict.get("portfolio_attribution_data") if is_portfolio else None
+    attribution_data = raw_attribution if isinstance(raw_attribution, dict) else None
+    bar_rebalance_costs = (
+        attribution_data.get("bar_rebalance_costs")
+        if (is_portfolio and attribution_data is not None)
+        else None
+    )
+
+    periodic_report = build_periodic_breakdown(
+        trades=result.trades,
+        equity_curve=result.equity_curve,
+        drawdown_curve=result.drawdown_curve,
+        initial_capital=result.initial_capital,
+        final_capital=result.final_capital,
+        frequency=frequency,
+        timeframe=result.timeframe,
+        min_bars_for_sharpe=clean_min_bars,
+        full_metrics=metrics,
+        bar_rebalance_costs=bar_rebalance_costs,
+    )
+
+    if is_portfolio:
+        leg_results = extras_dict.get("portfolio_leg_results")
+        leg_breakdown = build_portfolio_leg_periodic_breakdown(
+            period_rows=periodic_report.get("periods", []),
+            frequency=frequency,
+            leg_results=leg_results,
+            attribution_data=attribution_data,
+        )
+        method = str(leg_breakdown.get("leg_attribution_method", "unavailable"))
+        periodic_report["leg_attribution_method"] = method
+        periodic_report["leg_periods"] = list(leg_breakdown.get("leg_periods", []))
+
+        if method == "exact_drifted_weight":
+            reconciliation = periodic_report.get("reconciliation")
+            if isinstance(reconciliation, dict):
+                leg_reconciled = bool(leg_breakdown.get("leg_attribution_reconciled", False))
+                reconciliation["leg_attribution_reconciled"] = leg_reconciled
+                reconciliation["max_leg_attribution_pnl_diff"] = leg_breakdown.get(
+                    "max_leg_attribution_pnl_diff"
+                )
+                reconciliation["passed"] = bool(
+                    reconciliation.get("passed", False) and leg_reconciled
+                )
+
+    return periodic_report
 
 
 def _trade_execution_row(trade: TradeRecord) -> Dict[str, Any]:

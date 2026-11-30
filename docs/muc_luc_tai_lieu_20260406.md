@@ -16,6 +16,8 @@
 - Runbook vận hành dữ liệu: `docs/data_operations_runbook.md`
 - Báo cáo tái cấu trúc báo cáo một tầng: `docs/modular_reporting_implementation_report_20260406.md`
 - Mẫu báo cáo chiến lược: `docs/strategy_report_template.md`
+- Đặc tả & hướng dẫn vận hành chiến lược EMA Pivot Pullback (`ema_pivot_pullback`): `docs/specs/ema_pivot_pullback_spec.md`
+- Đặc tả chế độ báo cáo theo kỳ (Monthly / Quarterly & Tổng hợp cuối kỳ): `docs/specs/periodic_backtest_reporting_spec.md`
 
 ## 3. Tài liệu kiểm toán và lộ trình
 

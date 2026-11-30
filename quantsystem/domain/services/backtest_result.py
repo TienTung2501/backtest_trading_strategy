@@ -28,6 +28,7 @@ class BacktestResult:
     trades: List[TradeRecord] = field(default_factory=list)
     equity_curve: Optional[pd.Series] = None
     drawdown_curve: Optional[pd.Series] = None
+    strategy_diagnostics: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def total_return(self) -> float:
@@ -97,7 +98,7 @@ class BacktestResult:
         return pd.DataFrame([trade.to_dict() for trade in self.trades])
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "strategy_name": self.strategy_name,
             "symbol": self.symbol,
             "timeframe": self.timeframe,
@@ -108,6 +109,9 @@ class BacktestResult:
             "summary": self.summary(),
             "trades": [trade.to_dict() for trade in self.trades],
         }
+        if self.strategy_diagnostics:
+            payload["strategy_diagnostics"] = dict(self.strategy_diagnostics)
+        return payload
 
     def save_json(self, file_path: str) -> None:
         path = Path(file_path)

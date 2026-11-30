@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from quantsystem.domain.services import normalize_period_mode
 from quantsystem.reporting.base import BaseReport, ReportContext
 from quantsystem.reporting.helpers import (
     build_execution_quality,
+    build_periodic_report_section,
     build_standard_sections,
     build_strategy_overview,
 )
@@ -18,16 +20,21 @@ class PortfolioInstitutionalStandardReport(BaseReport):
         "include_trade_details": False,
         "include_symbol_summary": True,
         "include_monthly": True,
+        "include_quarterly": False,
         "include_yearly": True,
         "monthly_frequency": "M",
+        "quarterly_frequency": "Q",
         "yearly_frequency": "Y",
         "include_execution_quality": True,
         "execution_quality_include_trade_rows": False,
+        "period_mode": "monthly",
+        "min_bars_for_period_sharpe": 5,
     }
 
     def generate(self, context: ReportContext) -> Dict[str, Any]:
         result = context.result
         metrics = context.metrics
+        period_mode = normalize_period_mode(self.params.get("period_mode"), default="monthly")
 
         legs_raw = context.extras.get("portfolio_legs", [])
         legs = _normalize_legs(legs_raw)
@@ -49,6 +56,8 @@ class PortfolioInstitutionalStandardReport(BaseReport):
             "portfolio_risk_review": _portfolio_risk_review(legs),
         }
 
+        include_quarterly = bool(self.params.get("include_quarterly", False)) or period_mode == "quarterly"
+
         sections = build_standard_sections(
             trades=result.trades,
             equity_curve=result.equity_curve,
@@ -57,6 +66,8 @@ class PortfolioInstitutionalStandardReport(BaseReport):
             include_yearly=bool(self.params.get("include_yearly", True)),
             monthly_frequency=str(self.params.get("monthly_frequency", "M")),
             yearly_frequency=str(self.params.get("yearly_frequency", "Y")),
+            include_quarterly=include_quarterly,
+            quarterly_frequency=str(self.params.get("quarterly_frequency", "Q")),
         )
 
         if not bool(self.params.get("include_trade_details", False)):
@@ -66,6 +77,17 @@ class PortfolioInstitutionalStandardReport(BaseReport):
             sections.pop("symbol_summary", None)
 
         out.update(sections)
+
+        periodic_report = build_periodic_report_section(
+            result=result,
+            metrics=metrics,
+            period_mode=period_mode,
+            min_bars_for_sharpe=self.params.get("min_bars_for_period_sharpe", 5),
+            extras=context.extras,
+            include_portfolio_legs=True,
+        )
+        if periodic_report is not None:
+            out["periodic_report"] = periodic_report
 
         if bool(self.params.get("include_execution_quality", True)):
             out["execution_quality"] = build_execution_quality(

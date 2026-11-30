@@ -57,6 +57,7 @@ class StrategyRegistry:
         from quantsystem.strategy.builtin.session_liquidity_sweep import SessionLiquiditySweep
         from quantsystem.strategy.builtin.volatility_compression_breakout import VolatilityCompressionBreakout
         from quantsystem.strategy.builtin.time_series_momentum import TimeSeriesMomentum
+        from quantsystem.strategy.builtin.ema_pivot_pullback import EmaPivotPullback
         from quantsystem.strategy.legacy.manual_alpha_trend import ManualAlphaTrend, ManualAlphaTrendV2
         from quantsystem.strategy.legacy.mean_reversion import (
             BollingerMeanReversion,
@@ -107,6 +108,12 @@ class StrategyRegistry:
             "time_series_momentum",
             TimeSeriesMomentum,
             aliases=["strategy_c", "ts_momentum"],
+            source="builtin",
+        )
+        cls.register(
+            "ema_pivot_pullback",
+            EmaPivotPullback,
+            aliases=["pivot_pullback", "ema_pullback"],
             source="builtin",
         )
 
